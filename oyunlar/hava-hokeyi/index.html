@@ -104,14 +104,14 @@
       if (kx || ky) { tx = m.x; ty = m.y; }                    // keyboard: stop where the keys left it
 
       // opponent: guards its goal while the puck is away, comes at the puck from above when it is in its half
-      var aiV = Math.min(520, 210 + 14 * api.score);
+      var aiV = Math.min(700, 210 + 16 * api.score);
       if (aiWait > 0) { aiWait -= dt; gx = a.x; gy = a.y; }
       else if (p.y < RR + 6) { gx = FW / 2; gy = 120; }           // puck hugging its back wall: step away instead of pinning it there
       else if (p.y < FH / 2) {
         if (!wasUp) aiOff = api.rnd(-16, 16);                  // a new, slightly off-centre swing each time
         if (a.y < p.y - 6) { gx = p.x + aiOff; gy = p.y; }
         else { gx = p.x + (a.x < p.x ? -34 : 34); gy = p.y - 46; }
-      } else { gx = FW / 2 + (p.x - FW / 2) * 0.45; gy = 64; }
+      } else { gx = FW / 2 + (p.x - FW / 2) * Math.min(0.85, 0.45 + 0.02 * api.score); gy = 64; }   // guards better as you score
       wasUp = p.y < FH / 2;
       moveTo(a, gx, gy, aiV * dt);
       a.x = api.clamp(a.x, MR, FW - MR); a.y = api.clamp(a.y, MR, FH / 2 - MR);

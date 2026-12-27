@@ -27,8 +27,9 @@
   // Each ring sits near the previous one so the ship can always reach it in time.
   function addRing(api, z) {
     var r = pool.pop() || { mesh: new THREE.Mesh(ringGeo, mats.far) };
-    var I = api.intensity, reach = 2.2 + 2.6 * I;
-    r.R = Math.max(1.3, 3 - 1.6 * I);
+    var fitK = api.clamp(HX / 4.2, 0.62, 1);          // narrow (portrait) screens get smaller rings so they stay in view
+    var I = api.intensity, reach = (2.2 + 2.6 * I) * fitK;
+    r.R = Math.max(1.3, 3 - 1.6 * I) * fitK;
     r.x = lastX = api.clamp(lastX + api.rnd(-reach, reach), -HX + 0.5, HX - 0.5);
     r.y = lastY = api.clamp(lastY + api.rnd(-reach, reach) * 0.7, -HY + 0.5, HY - 0.5);
     r.z = z; r.done = false;
@@ -111,7 +112,7 @@
           }
         } else if (!r.done) { r.mesh.material = next ? mats.next : mats.far; next = false; }
       }
-      while (rings.length && rings[0].z > 16) { view.scene.remove(rings[0].mesh); pool.push(rings.shift()); }
+      while (rings.length && rings[0].z > 5) { view.scene.remove(rings[0].mesh); pool.push(rings.shift()); }
     },
 
     draw: function (api) {

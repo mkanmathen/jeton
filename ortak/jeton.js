@@ -71,6 +71,7 @@
       canvas: canvas, ctx: null, width: 1, height: 1, dpr: 1,
       state: 'ready', score: 0, best: best, time: 0, intensity: 0,
       keys: {}, pointer: { x: 0, y: 0, down: false, type: 'mouse', active: false },
+      pointers: {},      // every finger or button currently held: id -> { x, y }
       colors: C, reduceMotion: reduceMotion, _fits: fits,
       axisX: function () { var k = api.keys; return (k.ArrowRight || k.d ? 1 : 0) - (k.ArrowLeft || k.a ? 1 : 0); },
       axisY: function () { var k = api.keys; return (k.ArrowUp || k.w ? 1 : 0) - (k.ArrowDown || k.s ? 1 : 0); },
@@ -192,7 +193,7 @@
       var fresh = api.state !== 'pause';
       if (fresh) {
         api.time = 0; api.intensity = 0; api.score = 0; scoreEl.textContent = '0';
-        api.keys = {}; api.pointer.down = false;
+        api.keys = {}; api.pointer.down = false; api.pointers = {};
         api.state = 'play';
         call('reset', api); api.sfx.start();
       }
@@ -234,19 +235,27 @@
       if (!was && !e.repeat) call('onKey', k, api);
     });
     window.addEventListener('keyup', function (e) { api.keys[keyName(e)] = false; });
-    window.addEventListener('blur', function () { api.keys = {}; });
+    window.addEventListener('blur', function () { api.keys = {}; api.pointers = {}; api.pointer.down = false; });
     document.addEventListener('visibilitychange', function () { if (document.hidden) pause(); });
     function point(e) {
       var r = canvas.getBoundingClientRect(), p = api.pointer;
       p.x = e.clientX - r.left; p.y = e.clientY - r.top; p.type = e.pointerType || 'mouse'; p.active = true;
+      if (api.pointers[e.pointerId]) { api.pointers[e.pointerId].x = p.x; api.pointers[e.pointerId].y = p.y; }
     }
     canvas.addEventListener('pointerdown', function (e) {
       point(e); if (api.state !== 'play') return;
-      api.pointer.down = true; try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+      api.pointer.down = true; api.pointers[e.pointerId] = { x: api.pointer.x, y: api.pointer.y };
+      try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
       call('onPointerDown', api, e);
     });
     canvas.addEventListener('pointermove', function (e) { point(e); if (api.state === 'play') call('onPointerMove', api, e); });
-    function up(e) { point(e); var was = api.pointer.down; api.pointer.down = false; if (was && api.state === 'play') call('onPointerUp', api, e); }
+    function up(e) {
+      point(e); var was = !!api.pointers[e.pointerId] || api.pointer.down;
+      delete api.pointers[e.pointerId];
+      var left = 0, id; for (id in api.pointers) left++;
+      api.pointer.down = left > 0;
+      if (was && api.state === 'play') call('onPointerUp', api, e);
+    }
     canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
     canvas.addEventListener('contextmenu', function (e) { e.preventDefault(); });
 

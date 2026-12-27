@@ -40,7 +40,8 @@ Start/pause/game-over panel, score and best score (saved per game), mute button,
 - `api.intensity` — set it to 0..1 as the game gets harder; the music speeds up with it
 - `api.keys` — held keys: `ArrowLeft`, `ArrowRight`, `ArrowUp`, `ArrowDown`, `space`, `Enter`, letters in lower case. `p`, `m`, `Escape` are reserved
 - `api.axisX()`, `api.axisY()` — -1/0/1 from arrows or WASD (up is +1)
-- `api.pointer` — `{ x, y, down, type, active }` in CSS pixels relative to the canvas
+- `api.pointer` — `{ x, y, down, type, active }` in CSS pixels relative to the canvas (the most recent pointer)
+- `api.pointers` — every finger or mouse button currently held, `id -> { x, y }`; use it when two fingers must work at once
 - `api.setScore(n)`, `api.addScore(n)`, `api.score` — integers; higher is always better
 - `api.setStat(id, value)`
 - `api.gameOver({ title, text, win })` — ends the round. `title` like `'Çarptın!'`; `text` is one short sentence appended after the score; `win: true` for a happy ending (no red flash, fanfare)

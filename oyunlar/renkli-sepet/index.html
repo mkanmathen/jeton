@@ -15,7 +15,7 @@
   'use strict';
   var C = Jeton.colors, FW = 360, FH = 560, S = 1, OX = 0, OY = 0;
   var COLS = [C.neon, C.coin, C.violet], BW = 76, BY = FH - 58, R = 11;
-  var bx = FW / 2, col = 0, balls = [], spawnT = 1, lives = 3, lastX = FW / 2, lastC = 0, downX = 0, downT = 0, caught = 0, glow = 0;
+  var grabX = FW / 2, bx = FW / 2, col = 0, balls = [], spawnT = 1, lives = 3, lastX = FW / 2, lastC = 0, downX = 0, downT = 0, caught = 0, glow = 0;
 
   function fit(api) {
     S = Math.max(0.1, Math.min((api.width - 16) / FW, (api.height - 108) / FH));
@@ -32,7 +32,7 @@
     id: 'renkli-sepet',
     title: 'Renkli sepet',
     description: 'Topları aynı renkteki sepetle yakala. Yanlış renk ya da yere düşen top bir can götürür.',
-    controls: ['<b>Fare ya da parmak</b> sepeti taşır, <b>tıklama / dokunma</b> rengini değiştirir', '<b>Ok tuşları / A D</b> taşır, <b>Boşluk</b> renk değiştirir'],
+    controls: ['<b>Fare</b> ya da <b>parmakla sürükleme</b> sepeti taşır, <b>tıklama / kısa dokunma</b> rengini değiştirir', '<b>Ok tuşları / A D</b> taşır, <b>Boşluk</b> renk değiştirir'],
     stats: [{ id: 'can', label: 'Can' }],
     music: { preset: 2, bpm: 104 },
 
@@ -42,8 +42,15 @@
       api.setStat('can', lives);
     },
     onKey: function (key, api) { if (key === 'space' || key === 'ArrowUp' || key === 'w') cycle(api); },
-    onPointerMove: function (api) { bx = (api.pointer.x - OX) / S; },
-    onPointerDown: function (api) { bx = (api.pointer.x - OX) / S; downX = bx; downT = api.time; },
+    onPointerMove: function (api) {
+      var x = (api.pointer.x - OX) / S;
+      if (api.pointer.type === 'mouse') bx = x;
+      else if (api.pointer.down) bx = api.clamp(grabX + (x - downX) * 1.4, BW / 2, FW - BW / 2);   // finger: relative drag
+    },
+    onPointerDown: function (api) {
+      downX = (api.pointer.x - OX) / S; downT = api.time; grabX = bx;
+      if (api.pointer.type === 'mouse') bx = downX;
+    },
     onPointerUp: function (api) {         // a short press without dragging is a tap: change colour
       if (Math.abs((api.pointer.x - OX) / S - downX) < 12 && api.time - downT < 0.35) cycle(api);
     },

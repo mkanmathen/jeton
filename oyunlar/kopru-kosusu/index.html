@@ -50,6 +50,7 @@
     }
     return false;
   }
+  var grabX = 0, grabT = 0;
   function jump(api) { if (!falling && by === 0 && vy === 0) { vy = 8.5; api.sfx.jump(); } }
   function steer(api) { tx = api.clamp((api.pointer.x / api.width * 2 - 1) * hw, -XLIM, XLIM); }
 
@@ -80,8 +81,14 @@
     },
 
     onKey: function (k, api) { if (k === 'space' || k === 'ArrowUp' || k === 'w') jump(api); },
-    onPointerMove: function (api) { steer(api); },
-    onPointerDown: function (api) { steer(api); jump(api); },
+    onPointerMove: function (api) {
+      if (api.pointer.type === 'mouse') steer(api);
+      else if (api.pointer.down) tx = api.clamp(grabT + (api.pointer.x - grabX) / api.width * 2 * hw * 1.5, -XLIM, XLIM);   // finger: relative drag
+    },
+    onPointerDown: function (api) {
+      if (api.pointer.type === 'mouse') steer(api); else { grabX = api.pointer.x; grabT = tx; }
+      jump(api);
+    },
 
     update: function (dt, api) {
       api.intensity = Math.min(1, api.time / 90);

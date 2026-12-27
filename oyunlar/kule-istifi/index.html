@@ -34,7 +34,7 @@
   }
   function slide(dt) {
     if (!cur) return;
-    var speed = 4.5 + Math.min(6, level * 0.13);
+    var speed = 4.5 + Math.min(6, level * 0.13) + Math.max(0, level - 46) * 0.05;
     off += dir * speed * dt;
     if (off > RANGE) { off = RANGE; dir = -1; } else if (off < -RANGE) { off = -RANGE; dir = 1; }
     cur[cur.axis] = top[cur.axis] + off;
@@ -48,7 +48,7 @@
       api.gameOver({ title: 'Iskaladın!', text: (level - 1) + ' kat çıktın, ' + perfect + ' kusursuz.' });
       return;
     }
-    if (ad < SNAP) {                    // perfect: snap in place, keep the full size
+    if (ad < Math.max(0.05, SNAP - level * 0.002)) {                    // perfect: snap in place, keep the full size
       cur[a] = top[a]; perfect++; streak++; api.addScore(3); api.setStat('kusursuz', perfect);
       var f = 660 * Math.pow(2, Math.min(streak, 12) / 12);
       api.sfx.tone('triangle', f, f, 0.1, 0.4); api.sfx.tone('triangle', f * 1.5, f * 1.5, 0.2, 0.4, 0.08);

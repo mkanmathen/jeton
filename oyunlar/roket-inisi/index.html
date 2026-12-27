@@ -67,7 +67,11 @@
         return;
       }
       var rot = api.axisX(), burn = k.ArrowUp || k.w || k.space;
-      if (p.down) { if (p.x < w / 3) rot = -1; else if (p.x > w * 2 / 3) rot = 1; else burn = true; }
+      for (var id in api.pointers) {      // every held finger acts on its own third of the screen
+        var f = api.pointers[id];
+        if (f.x < w / 3) rot -= 1; else if (f.x > w * 2 / 3) rot += 1; else burn = true;
+      }
+      rot = api.clamp(rot, -1, 1);
       rk.ang = api.clamp(rk.ang + rot * 2.4 * dt, -1.7, 1.7);
       if (burn && fuel > 0) {
         thrusting = true; fuel = Math.max(0, fuel - 11 * dt);
