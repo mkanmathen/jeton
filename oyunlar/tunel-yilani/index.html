@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tünel yılanı · Jeton</title>
+<meta name="description" content="Yılanı tünelde uçur, engellerin boşluğundan geç, ışık kürelerini topla. Tarayıcıda oynanan ücretsiz 3D yılan oyunu.">
+<meta property="og:title" content="Tünel yılanı">
+<meta property="og:description" content="Tünelde uçan bir yılan, dönen engeller, hızlanan müzik. Tarayıcıda hemen oyna.">
+<meta property="og:type" content="website">
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600&family=Barlow+Condensed:ital,wght@1,700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    /* layout: full-bleed 3D canvas, score pinned to the top corners, one panel anchored bottom-left */
+    --void: #0b0a1f;
+    --wall: #1a1750;
+    --grid: #4fd8ff;
+    --snake: #ffb238;
+    --danger: #ff3d7f;
+    --ink: #f3f0ff;
+    --ink-dim: #a9a4d6;
+    --font-display: "Barlow Condensed", "Arial Narrow", "Helvetica Neue", sans-serif;
+    --font-body: "Barlow", "Helvetica Neue", Arial, sans-serif;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: var(--void);
+    color: var(--ink);
+    font-family: var(--font-body);
+    overflow: hidden;
+    -webkit-user-select: none; user-select: none;
+  }
+  #scene { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+
+  .hud {
+    position: fixed; top: 0; left: 0; right: 0;
+    display: flex; justify-content: space-between; align-items: flex-start; gap: 16px;
+    padding: 16px 20px; pointer-events: none;
+  }
+  .side { display: flex; gap: 12px 20px; align-items: flex-start; flex-wrap: wrap; justify-content: flex-end; }
+  .stat { display: flex; flex-direction: column; gap: 2px; }
+  .label { font-size: 12px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--ink-dim); }
+  .num { font-family: var(--font-display); font-style: italic; font-weight: 700; font-size: 28px; line-height: 1; font-variant-numeric: tabular-nums; }
+  .stat.main .num { font-size: 56px; color: var(--snake); }
+  #pause, #mute {
+    pointer-events: auto; align-self: center;
+    font: 600 13px var(--font-body); letter-spacing: .08em; text-transform: uppercase;
+    color: var(--ink); background: rgba(11,10,31,.55); border: 1px solid rgba(79,216,255,.45);
+    border-radius: 4px; padding: 8px 12px; cursor: pointer;
+  }
+
+  .panel {
+    position: fixed; left: 20px; bottom: 20px; width: min(420px, calc(100% - 40px));
+    display: flex; flex-direction: column; gap: 14px; align-items: flex-start;
+    padding: 24px; background: rgba(11,10,31,.82); border-left: 4px solid var(--snake);
+    backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+  }
+  .panel[hidden] { display: none; }
+  .panel.over { border-left-color: var(--danger); }
+  .panel h1 {
+    margin: 0; font-family: var(--font-display); font-style: italic; font-weight: 700;
+    font-size: 52px; line-height: .95; text-transform: uppercase; text-wrap: balance;
+  }
+  .panel p { margin: 0; font-size: 17px; line-height: 1.45; }
+  .keys { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; font-size: 14px; color: var(--ink-dim); }
+  .keys[hidden] { display: none; }
+  .keys b { color: var(--ink); font-weight: 600; }
+  #go {
+    font-family: var(--font-display); font-style: italic; font-weight: 700; font-size: 26px; text-transform: uppercase;
+    color: var(--void); background: var(--snake); border: 0; padding: 10px 28px 11px; cursor: pointer;
+    transform: skewX(-8deg);
+  }
+  #go:hover { filter: brightness(1.1); }
+  .back { color: var(--ink-dim); font-size: 14px; text-underline-offset: 3px; }
+  .back:hover { color: var(--ink); }
+  .back:focus-visible { outline: 3px solid var(--grid); outline-offset: 3px; }
+  button:focus-visible { outline: 3px solid var(--grid); outline-offset: 3px; }
+
+  #flash { position: fixed; inset: 0; background: var(--danger); opacity: 0; pointer-events: none; }
+  #flash.on { animation: flash .45s ease-out; }
+  @keyframes flash { from { opacity: .55; } to { opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { #flash.on { animation: none; } }
+
+  @media (max-width: 480px) {
+    .stat.main .num { font-size: 44px; }
+    .panel { left: 16px; bottom: 16px; width: calc(100% - 32px); padding: 20px; }
+    .panel h1 { font-size: 42px; }
+  }
+</style>
+</head>
+<body>
+<canvas id="scene" aria-label="Oyun alanı"></canvas>
+
+<div class="hud">
+  <div class="stat main"><span class="label">Skor</span><span class="num" id="score">0</span></div>
+  <div class="side">
+    <div class="stat"><span class="label">Uzunluk</span><span class="num" id="len">6</span></div>
+    <div class="stat"><span class="label">Rekor</span><span class="num" id="best">0</span></div>
+    <button id="mute" type="button" aria-pressed="false">Ses açık</button>
+    <button id="pause" type="button" hidden>Duraklat</button>
+  </div>
+</div>
+
+<section class="panel" id="panel">
+  <h1 id="ptitle">Tünel yılanı</h1>
+  <p id="ptext">Yılanı tünelde uçur, engellerin boşluğundan geç. Işık kürelerini topla, yılan uzasın.</p>
+  <ul class="keys" id="pkeys">
+    <li><b>Fare ya da parmak</b> yılanı yönlendirir</li>
+    <li><b>Ok tuşları / WASD</b> klavyeyle oynamak için</li>
+    <li><b>P</b> duraklatır, <b>M</b> müziği ve sesi açar ya da kapatır</li>
+  </ul>
+  <button id="go" type="button">Başla</button>
+  <a class="back" href="../../">Jeton · tüm oyunlar</a>
+</section>
+
+<div id="flash"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  var $ = function (id) { return document.getElementById(id); };
+  var panel = $('panel'), ptitle = $('ptitle'), ptext = $('ptext'), pkeys = $('pkeys'), go = $('go');
+  var scoreEl = $('score'), lenEl = $('len'), bestEl = $('best'), pauseBtn = $('pause'), muteBtn = $('mute'), flash = $('flash');
+  var canvas = $('scene');
+
+  if (!window.THREE) {
+    ptext.textContent = '3D kitaplığı yüklenemedi. Sayfayı yenileyip tekrar dene.';
+    go.hidden = true; return;
+  }
+
+  var renderer;
+  try {
+    renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true });
+  } catch (e) {
+    ptext.textContent = 'Bu tarayıcıda 3D grafik açılamadı. WebGL destekleyen bir tarayıcıyla dene.';
+    go.hidden = true; return;
+  }
+
+  // ---------- constants ----------
+  var R = 5;                // tunnel radius
+  var HEAD_R = 0.45;
+  var HIT_R = HEAD_R * 0.85; // a little forgiving
+  var SEG_GAP = 0.42;
+  var HIDE_Z = 5.6;         // body past this is too close to the camera
+  var CAM_Z = 7.4;
+  var VIEW = 150;
+  var TUNNEL_LEN = 200;
+  var START_LEN = 6, MAX_LEN = 60;
+  var HOLE_X = 2.0, HOLE_R = 2.1;
+  var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  var css = getComputedStyle(document.documentElement);
+  var col = function (name) { return new THREE.Color(css.getPropertyValue(name).trim()); };
+  var C = { void: col('--void'), wall: col('--wall'), grid: col('--grid'), snake: col('--snake'), danger: col('--danger') };
+
+  // ---------- scene ----------
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  var scene = new THREE.Scene();
+  scene.background = C.void;
+  scene.fog = new THREE.Fog(C.void.getHex(), 25, 135);
+  var camera = new THREE.PerspectiveCamera(70, 1, 0.1, 220);
+
+  scene.add(new THREE.AmbientLight(0xffffff, 0.6));
+  var sun = new THREE.DirectionalLight(0xffffff, 0.9);
+  sun.position.set(2, 4, 8); scene.add(sun);
+  var headLight = new THREE.PointLight(C.snake.getHex(), 1.3, 34);
+  scene.add(headLight);
+
+  // tunnel wall: a scrolling grid texture on the inside of a cylinder
+  var tex = (function () {
+    var c = document.createElement('canvas'); c.width = c.height = 256;
+    var g = c.getContext('2d');
+    g.fillStyle = '#' + C.wall.getHexString(); g.fillRect(0, 0, 256, 256);
+    var grad = g.createLinearGradient(0, 0, 0, 256);
+    grad.addColorStop(0, 'rgba(255,255,255,.07)'); grad.addColorStop(1, 'rgba(0,0,0,.25)');
+    g.fillStyle = grad; g.fillRect(0, 0, 256, 256);
+    g.strokeStyle = '#' + C.grid.getHexString();
+    g.shadowColor = g.strokeStyle; g.shadowBlur = 14; g.lineWidth = 5;
+    g.strokeRect(0, 0, 256, 256);
+    var t = new THREE.CanvasTexture(c);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(16, TUNNEL_LEN / 5);
+    t.anisotropy = renderer.capabilities.getMaxAnisotropy();
+    return t;
+  })();
+  var tunnelGeo = new THREE.CylinderGeometry(R, R, TUNNEL_LEN, 32, 1, true);
+  tunnelGeo.rotateX(Math.PI / 2);
+  var tunnel = new THREE.Mesh(tunnelGeo, new THREE.MeshBasicMaterial({ map: tex, side: THREE.BackSide }));
+  tunnel.position.z = 10 - TUNNEL_LEN / 2;
+  scene.add(tunnel);
+
+  // bright rings that sweep past, for a sense of speed
+  var rings = [];
+  var ringGeo = new THREE.TorusGeometry(R - 0.06, 0.07, 6, 64);
+  var ringMat = new THREE.MeshBasicMaterial({ color: C.grid.getHex() });
+  for (var i = 0; i < 8; i++) { var rg = new THREE.Mesh(ringGeo, ringMat); scene.add(rg); rings.push(rg); }
+
+  // ---------- snake ----------
+  var matA = new THREE.MeshStandardMaterial({ color: C.snake.getHex(), roughness: 0.45, emissive: C.snake.getHex(), emissiveIntensity: 0.18 });
+  var matB = new THREE.MeshStandardMaterial({ color: 0xff6a3d, roughness: 0.45, emissive: 0xff6a3d, emissiveIntensity: 0.18 });
+  var matHit = new THREE.MeshStandardMaterial({ color: C.danger.getHex(), emissive: C.danger.getHex(), emissiveIntensity: 0.5 });
+  var head = new THREE.Group();
+  var skull = new THREE.Mesh(new THREE.SphereGeometry(HEAD_R, 24, 18), matA);
+  skull.scale.set(1, 0.85, 1.35); head.add(skull);
+  var eyeGeo = new THREE.SphereGeometry(0.12, 12, 10), pupilGeo = new THREE.SphereGeometry(0.06, 8, 8);
+  var eyeMat = new THREE.MeshBasicMaterial({ color: 0xffffff }), pupilMat = new THREE.MeshBasicMaterial({ color: 0x0b0a1f });
+  [-1, 1].forEach(function (s) {
+    var e = new THREE.Mesh(eyeGeo, eyeMat); e.position.set(0.22 * s, 0.26, -0.22); head.add(e);
+    var p = new THREE.Mesh(pupilGeo, pupilMat); p.position.set(0.24 * s, 0.33, -0.28); head.add(p);
+  });
+  scene.add(head);
+  var segGeo = new THREE.SphereGeometry(HEAD_R * 0.9, 16, 12);
+  var segs = [];
+  for (i = 0; i < MAX_LEN; i++) {
+    var m = new THREE.Mesh(segGeo, i % 2 ? matA : matB);
+    m.visible = false; scene.add(m); segs.push(m);
+  }
+
+  // ---------- obstacles and orbs ----------
+  var obMat = new THREE.MeshStandardMaterial({ color: C.danger.getHex(), roughness: 0.5, emissive: C.danger.getHex(), emissiveIntensity: 0.3 });
+  var rimMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  var barGeo = new THREE.BoxGeometry(2 * R + 1, 1, 0.5);       // scaled in y per bar
+  var halfGeo = new THREE.BoxGeometry(2 * R + 1, 2 * R, 0.5);
+  var holeGeo = (function () {
+    var s = new THREE.Shape(); s.absarc(0, 0, R + 0.4, 0, Math.PI * 2, false);
+    var h = new THREE.Path(); h.absarc(HOLE_X, 0, HOLE_R, 0, Math.PI * 2, true); s.holes.push(h);
+    var g = new THREE.ExtrudeGeometry(s, { depth: 0.5, bevelEnabled: false, curveSegments: 40 });
+    g.translate(0, 0, -0.25); return g;
+  })();
+  var holeRimGeo = new THREE.TorusGeometry(HOLE_R, 0.07, 6, 48);
+  var orbGeo = new THREE.IcosahedronGeometry(0.36, 0);
+  var orbMat = new THREE.MeshStandardMaterial({ color: 0xfff3b0, emissive: 0xffe066, emissiveIntensity: 0.9, roughness: 0.3, flatShading: true });
+
+  var obstacles = [];  // {D, type, ang, spin, off, hw, mesh}
+  var orbs = [];       // {D, x, y, mesh}
+
+  function addObstacle(D, type, ang, spin, off, hw) {
+    var g = new THREE.Group(), mesh;
+    if (type === 'bar') {
+      mesh = new THREE.Mesh(barGeo, obMat); mesh.scale.y = 2 * hw; mesh.position.y = off;
+    } else if (type === 'half') {
+      mesh = new THREE.Mesh(halfGeo, obMat); mesh.position.y = off + R;
+    } else {
+      mesh = new THREE.Mesh(holeGeo, obMat);
+      var rim = new THREE.Mesh(holeRimGeo, rimMat); rim.position.set(HOLE_X, 0, 0.26); g.add(rim);
+    }
+    g.add(mesh); scene.add(g);
+    obstacles.push({ D: D, type: type, ang: ang, spin: spin, off: off, hw: hw, mesh: g });
+  }
+  function addOrb(D, x, y) {
+    var mesh = new THREE.Mesh(orbGeo, orbMat); scene.add(mesh);
+    orbs.push({ D: D, x: x, y: y, mesh: mesh });
+  }
+  function clearWorld() {
+    obstacles.forEach(function (o) { scene.remove(o.mesh); });
+    orbs.forEach(function (o) { scene.remove(o.mesh); });
+    obstacles.length = 0; orbs.length = 0;
+  }
+
+  function rnd(a, b) { return a + Math.random() * (b - a); }
+  function level() { return Math.min(1, d / 2500); }
+
+  function spawnAt(D) {
+    var lv = Math.min(1, D / 2500);
+    var ang = rnd(0, Math.PI * 2);
+    var spin = (D > 300 && Math.random() < lv * 0.6) ? rnd(0.4, 0.9 + lv * 0.5) * (Math.random() < 0.5 ? -1 : 1) : 0;
+    var kinds = ['bar', 'half', 'hole'];
+    if (D > 200) kinds.push('gate');
+    if (D > 450) kinds.push('cross');
+    var k = kinds[Math.floor(Math.random() * kinds.length)];
+    if (k === 'bar') addObstacle(D, 'bar', ang, spin, rnd(-1.8, 1.8), rnd(0.5, 0.8 + lv * 0.4));
+    else if (k === 'half') addObstacle(D, 'half', ang, spin * 0.6, rnd(-1.2, 0.6), 0);
+    else if (k === 'hole') addObstacle(D, 'hole', ang, spin * 0.7, 0, 0);
+    else if (k === 'gate') {            // two parallel bars, pass between them
+      var gap = rnd(1.7, 2.1);
+      addObstacle(D, 'bar', ang, spin, gap, 0.55); addObstacle(D, 'bar', ang, spin, -gap, 0.55);
+    } else {                            // cross: four open quadrants
+      addObstacle(D, 'bar', ang, spin, 0, 0.45); addObstacle(D, 'bar', ang + Math.PI / 2, spin, 0, 0.45);
+    }
+  }
+  function spawnOrbs(D) {
+    var a = rnd(0, Math.PI * 2), r = rnd(0, 3.3);
+    addOrb(D, Math.cos(a) * r, Math.sin(a) * r);
+    if (Math.random() < 0.3) { a += rnd(0.6, 1.4); addOrb(D + 3, Math.cos(a) * r, Math.sin(a) * r); }
+  }
+
+  // does an obstacle block the point (x, y) right now?
+  function blocks(o, x, y) {
+    var c = Math.cos(o.ang), s = Math.sin(o.ang);
+    var lx = x * c + y * s, ly = -x * s + y * c;
+    if (o.type === 'bar') return Math.abs(ly - o.off) < o.hw + HIT_R;
+    if (o.type === 'half') return ly > o.off - HIT_R;
+    var dx = lx - HOLE_X; return Math.sqrt(dx * dx + ly * ly) > HOLE_R - HIT_R;
+  }
+
+  // ---------- state ----------
+  var state = 'ready';   // ready | play | pause | over
+  var d = 0, speed = 8, hx = 0, hy = 0, pvx = 0, pvy = 0;
+  var length = START_LEN, picked = 0, score = 0, best = 0, nextD = 0, clock = 0, shake = 0;
+  var hist = [];
+  try { best = parseInt(localStorage.getItem('tunel-yilani-rekor'), 10) || 0; } catch (e) {}
+  bestEl.textContent = best;
+
+  var keys = {}, pointerOn = false, tx = 0, ty = 0, drag = null;
+
+  // ---------- sound (synthesised, no audio files) ----------
+  var actx = null, master = null, noiseBuf = null, muted = false, lastPassD = -1;
+  try { muted = localStorage.getItem('tunel-yilani-ses') === 'kapali'; } catch (e) {}
+  function audioOn() {            // must be called from a click or key press
+    if (!actx) {
+      var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+      try {
+        actx = new AC();
+        master = actx.createGain(); master.gain.value = 0.5; master.connect(actx.destination);
+        noiseBuf = actx.createBuffer(1, Math.floor(actx.sampleRate * 0.6), actx.sampleRate);
+        var ch = noiseBuf.getChannelData(0);
+        for (var n = 0; n < ch.length; n++) ch[n] = Math.random() * 2 - 1;
+      } catch (e) { actx = null; return; }
+    }
+    if (actx.state === 'suspended') { var pr = actx.resume(); if (pr && pr.catch) pr.catch(function () {}); }
+  }
+  function tone(type, f0, f1, delay, dur, vol) {
+    if (!actx || muted) return;
+    var t = actx.currentTime + delay, o = actx.createOscillator(), g = actx.createGain();
+    o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(master); o.start(t); o.stop(t + dur + 0.03);
+  }
+  function hiss(kind, f0, f1, dur, vol) {
+    if (!actx || muted) return;
+    var t = actx.currentTime, src = actx.createBufferSource(), f = actx.createBiquadFilter(), g = actx.createGain();
+    src.buffer = noiseBuf; f.type = kind;
+    f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + dur);
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    src.connect(f); f.connect(g); g.connect(master); src.start(t); src.stop(t + dur + 0.03);
+  }
+  var sfx = {
+    start: function () { tone('square', 330, 330, 0, 0.08, 0.14); tone('square', 494, 494, 0.08, 0.08, 0.14); tone('square', 659, 659, 0.16, 0.16, 0.14); },
+    pick: function () { tone('triangle', 880, 880, 0, 0.09, 0.4); tone('triangle', 1320, 1320, 0.07, 0.16, 0.4); },
+    pass: function () { hiss('bandpass', 500, 2600, 0.22, 0.22); },
+    crash: function () { hiss('lowpass', 2000, 110, 0.6, 0.9); tone('sawtooth', 220, 42, 0, 0.55, 0.45); },
+    pause: function () { tone('sine', 520, 390, 0, 0.13, 0.25); }
+  };
+  // ---------- music (a looping step sequencer written for this game) ----------
+  var musicBus = null, musicOn = false, stepNo = 0, nextStep = 0;
+  // four bars in A minor: [bass note, arpeggio notes] as MIDI numbers
+  var CHORDS = [[45, [57, 60, 64, 69]], [41, [57, 60, 65, 69]], [36, [55, 60, 64, 67]], [43, [55, 59, 62, 67]]];
+  var ARP_UP = [0, 1, 2, 3, 2, 1, 2, 3], ARP_DOWN = [3, 2, 1, 0, 1, 2, 3, 2];
+  var BASS = { 0: 1, 3: 1, 6: 1, 8: 1, 11: 1, 14: 1 };
+  function hz(m) { return 440 * Math.pow(2, (m - 69) / 12); }
+  function note(type, f0, f1, t, dur, vol) {
+    var o = actx.createOscillator(), g = actx.createGain();
+    o.type = type; o.frequency.setValueAtTime(f0, t);
+    if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(musicBus); o.start(t); o.stop(t + dur + 0.03);
+  }
+  function hat(t) {
+    var src = actx.createBufferSource(), f = actx.createBiquadFilter(), g = actx.createGain();
+    src.buffer = noiseBuf; f.type = 'highpass'; f.frequency.value = 7000;
+    g.gain.setValueAtTime(0.14, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.05);
+    src.connect(f); f.connect(g); g.connect(musicBus); src.start(t); src.stop(t + 0.08);
+  }
+  function musicStart(fresh) {
+    if (!actx) return;
+    if (!musicBus) { musicBus = actx.createGain(); musicBus.gain.value = 0; musicBus.connect(master); }
+    if (fresh) stepNo = 0;
+    nextStep = actx.currentTime + (fresh ? 0.4 : 0.06); musicOn = true;
+    musicBus.gain.cancelScheduledValues(actx.currentTime);
+    musicBus.gain.setTargetAtTime(0.6, actx.currentTime, 0.03);
+  }
+  function musicStop() {
+    musicOn = false;
+    if (!actx || !musicBus) return;
+    musicBus.gain.cancelScheduledValues(actx.currentTime);
+    musicBus.gain.setTargetAtTime(0, actx.currentTime, 0.04);
+  }
+  function musicTick() {          // called every frame; schedules the next few sixteenth notes
+    if (!musicOn || !actx) return;
+    var now = actx.currentTime, stepLen = 60 / (112 + 30 * level()) / 4;   // tempo rises with speed
+    if (nextStep < now - 0.25) nextStep = now + 0.02;
+    while (nextStep < now + 0.12) {
+      if (!muted) {
+        var st = stepNo % 16, bar = Math.floor(stepNo / 16), ch = CHORDS[bar % 4], t = nextStep;
+        var arp = Math.floor(bar / 4) % 2 ? ARP_DOWN : ARP_UP;
+        if (st % 4 === 0) note('sine', 130, 45, t, 0.16, 0.7);                         // kick
+        if (st % 4 === 2) hat(t);
+        if (BASS[st]) note('square', hz(ch[0]), hz(ch[0]), t, stepLen * 1.8, 0.09);
+        if (st % 2 === 0) { var f = hz(ch[1][arp[st / 2]] + 12); note('triangle', f, f, t, stepLen * 1.6, 0.12); }
+      }
+      nextStep += stepLen; stepNo++;
+    }
+  }
+
+  function showMute() { muteBtn.textContent = muted ? 'Ses kapalı' : 'Ses açık'; muteBtn.setAttribute('aria-pressed', String(muted)); }
+  function toggleMute() {
+    muted = !muted; showMute();
+    try { localStorage.setItem('tunel-yilani-ses', muted ? 'kapali' : 'acik'); } catch (e) {}
+    if (!muted) { audioOn(); sfx.pick(); }
+  }
+  showMute();
+
+  function reset() {
+    clearWorld();
+    d = 0; length = START_LEN; picked = 0; score = 0; shake = 0;
+    hist = [{ d: -60, x: hx, y: hy }, { d: 0, x: hx, y: hy }];
+    nextD = 55; pointerOn = false; tx = hx; ty = hy;
+    skull.material = matA;
+    scoreEl.textContent = '0'; lenEl.textContent = length;
+  }
+  function start() {
+    if (state === 'play') return;
+    audioOn();
+    var fresh = state !== 'pause';
+    if (fresh) { reset(); lastPassD = -1; sfx.start(); }
+    musicStart(fresh);
+    state = 'play'; panel.hidden = true; pauseBtn.hidden = false;
+    canvas.focus && canvas.focus();
+  }
+  function pause() {
+    if (state !== 'play') return;
+    state = 'pause'; pauseBtn.hidden = true; musicStop(); sfx.pause();
+    showPanel('Duraklatıldı', 'Skor ' + score + '. Kaldığın yerden devam edebilirsin.', 'Devam et', false);
+  }
+  function gameOver() {
+    state = 'over'; pauseBtn.hidden = true; skull.material = matHit; musicStop(); sfx.crash();
+    shake = reduceMotion ? 0 : 0.5;
+    flash.classList.remove('on'); void flash.offsetWidth; flash.classList.add('on');
+    var record = score > best;
+    if (record) { best = score; bestEl.textContent = best; try { localStorage.setItem('tunel-yilani-rekor', String(best)); } catch (e) {} }
+    showPanel('Çarptın!', (record ? 'Yeni rekor: ' : 'Skor: ') + score + '. Yılan ' + length + ' boğuma ulaştı.', 'Tekrar oyna', true);
+  }
+  function showPanel(title, text, btn, over) {
+    ptitle.textContent = title; ptext.textContent = text; go.textContent = btn;
+    pkeys.hidden = true; panel.classList.toggle('over', over); panel.hidden = false;
+    go.focus({ preventScroll: true });
+  }
+
+  // ---------- input ----------
+  go.addEventListener('click', start);
+  pauseBtn.addEventListener('click', pause);
+  muteBtn.addEventListener('click', toggleMute);
+  window.addEventListener('keydown', function (e) {
+    var k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+    if (k === 'p' || k === 'Escape') { if (state === 'play') pause(); else if (state === 'pause') start(); return; }
+    if (k === 'm') { toggleMute(); return; }
+    if ((k === ' ' || k === 'Enter') && state !== 'play') { if (document.activeElement.tagName !== 'BUTTON') start(); return; }
+    if (k.indexOf('Arrow') === 0 || k === ' ') e.preventDefault();
+    keys[k] = true;
+  });
+  window.addEventListener('keyup', function (e) { keys[e.key.length === 1 ? e.key.toLowerCase() : e.key] = false; });
+  window.addEventListener('blur', function () { keys = {}; });
+  document.addEventListener('visibilitychange', function () { if (document.hidden) pause(); });
+
+  function clampToTunnel(x, y, lim) {
+    var l = Math.sqrt(x * x + y * y);
+    return l > lim ? [x * lim / l, y * lim / l] : [x, y];
+  }
+  var LIM = R - HEAD_R - 0.15;
+  function setTarget(x, y) { var p = clampToTunnel(x, y, LIM); tx = p[0]; ty = p[1]; pointerOn = true; }
+  canvas.addEventListener('pointerdown', function (e) {
+    if (state !== 'play') return;
+    if (e.pointerType !== 'mouse') { drag = { px: e.clientX, py: e.clientY, x: hx, y: hy }; try { canvas.setPointerCapture(e.pointerId); } catch (err) {} }
+  });
+  canvas.addEventListener('pointermove', function (e) {
+    if (state !== 'play') return;
+    var w = window.innerWidth, h = window.innerHeight, unit = Math.min(w, h);
+    if (e.pointerType === 'mouse') {
+      var k = (R - 0.6) / (unit * 0.4);
+      setTarget((e.clientX - w / 2) * k, -(e.clientY - h / 2) * k);
+    } else if (drag) {                 // touch steers by dragging, so the finger never hides the snake
+      var kk = (R * 2.6) / unit;
+      setTarget(drag.x + (e.clientX - drag.px) * kk, drag.y - (e.clientY - drag.py) * kk);
+    }
+  });
+  var endDrag = function () { drag = null; };
+  canvas.addEventListener('pointerup', endDrag); canvas.addEventListener('pointercancel', endDrag);
+
+  // ---------- frame ----------
+  function steer(dt) {
+    var kx = (keys.ArrowRight || keys.d ? 1 : 0) - (keys.ArrowLeft || keys.a ? 1 : 0);
+    var ky = (keys.ArrowUp || keys.w ? 1 : 0) - (keys.ArrowDown || keys.s ? 1 : 0);
+    var ox = hx, oy = hy;
+    if (kx || ky) {
+      var n = Math.sqrt(kx * kx + ky * ky);
+      hx += kx / n * 9.5 * dt; hy += ky / n * 9.5 * dt; pointerOn = false;
+    } else if (pointerOn) {
+      var f = Math.min(1, 11 * dt);
+      hx += (tx - hx) * f; hy += (ty - hy) * f;
+    }
+    var p = clampToTunnel(hx, hy, LIM); hx = p[0]; hy = p[1];
+    if (dt > 0) { pvx = (hx - ox) / dt; pvy = (hy - oy) / dt; }
+  }
+
+  function update(dt) {
+    clock += dt;
+    if (state === 'ready') {
+      speed = 8; d += speed * dt;
+      hx = Math.sin(clock * 0.9) * 1.7; hy = Math.sin(clock * 1.3) * 0.9 - 0.4;
+      pvx = Math.cos(clock * 0.9) * 1.5; pvy = Math.cos(clock * 1.3) * 1.2;
+    } else if (state === 'play') {
+      speed = 15 + 19 * level();
+      d += speed * dt;
+      steer(dt);
+
+      while (nextD < d + VIEW) {
+        spawnAt(nextD);
+        var gap = 26 - 10 * Math.min(1, nextD / 2500);
+        spawnOrbs(nextD + gap / 2);
+        nextD += gap;
+      }
+      for (var i = obstacles.length - 1; i >= 0; i--) {
+        var o = obstacles[i];
+        o.ang += o.spin * dt;
+        if (Math.abs(o.D - d) < 0.25 + HIT_R && blocks(o, hx, hy)) { gameOver(); break; }
+        if (o.D < d - 0.8 && o.D > lastPassD) { lastPassD = o.D; sfx.pass(); }
+        if (o.D < d - 12) { scene.remove(o.mesh); obstacles.splice(i, 1); }
+      }
+      for (i = orbs.length - 1; i >= 0; i--) {
+        var b = orbs[i];
+        if (Math.abs(b.D - d) < 0.9) {
+          var dx = b.x - hx, dy = b.y - hy;
+          if (dx * dx + dy * dy < 1.0) {
+            picked++; if (length < MAX_LEN) length++; sfx.pick();
+            lenEl.textContent = length;
+            scene.remove(b.mesh); orbs.splice(i, 1); continue;
+          }
+        }
+        if (b.D < d - 12) { scene.remove(b.mesh); orbs.splice(i, 1); }
+      }
+      var s = picked * 10 + Math.floor(d / 10);
+      if (s !== score) { score = s; scoreEl.textContent = score; }
+    }
+    if (state === 'ready' || state === 'play') {
+      hist.push({ d: d, x: hx, y: hy });
+      while (hist.length > 2 && hist[1].d < d - HIDE_Z - 2) hist.shift();
+    }
+    if (shake > 0) shake = Math.max(0, shake - dt);
+  }
+
+  function draw() {
+    // snake
+    head.position.set(hx, hy, 0);
+    head.rotation.set(pvy * 0.04, -pvx * 0.04, -pvx * 0.03);
+    headLight.position.set(hx, hy, -3);
+    var j = hist.length - 1, shown = Math.floor(HIDE_Z / SEG_GAP);
+    for (var i = 1; i <= segs.length; i++) {
+      var m = segs[i - 1], z = i * SEG_GAP;
+      if (i > length || z > HIDE_Z || j < 0) { m.visible = false; continue; }
+      var td = d - z;
+      while (j > 0 && hist[j - 1].d >= td) j--;
+      var b = hist[j], a = hist[j - 1] || b, span = b.d - a.d;
+      var k = span > 1e-6 ? Math.max(0, Math.min(1, (td - a.d) / span)) : 0;
+      m.position.set(a.x + (b.x - a.x) * k, a.y + (b.y - a.y) * k, z);
+      m.scale.setScalar(1 - 0.45 * (i / shown));
+      m.visible = true;
+    }
+    // world
+    tex.offset.y = -((d / 5) % 1);
+    for (i = 0; i < rings.length; i++) {
+      var rz = (((i * 25 - d) % TUNNEL_LEN) + TUNNEL_LEN) % TUNNEL_LEN;
+      rings[i].position.z = 10 - rz;
+    }
+    for (i = 0; i < obstacles.length; i++) {
+      var o = obstacles[i]; o.mesh.position.z = -(o.D - d); o.mesh.rotation.z = o.ang;
+    }
+    for (i = 0; i < orbs.length; i++) {
+      var ob = orbs[i]; ob.mesh.position.set(ob.x, ob.y, -(ob.D - d));
+      ob.mesh.rotation.y = clock * 2.5; ob.mesh.rotation.x = clock * 1.7;
+    }
+    // camera rides behind and a little above the snake
+    var sx = shake ? (Math.random() - 0.5) * shake : 0, sy = shake ? (Math.random() - 0.5) * shake : 0;
+    camera.position.set(hx * 0.6 + sx, hy * 0.6 + 0.9 + sy, CAM_Z);
+    camera.lookAt(hx * 0.78, hy * 0.78, -14);
+    renderer.render(scene, camera);
+  }
+
+  function resize() {
+    var w = window.innerWidth, h = window.innerHeight;
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h; camera.fov = w < h ? 82 : 70; camera.updateProjectionMatrix();
+  }
+  window.addEventListener('resize', resize); resize();
+
+  reset();
+  var last = performance.now();
+  function frame(now) {
+    var dt = Math.min(1 / 30, (now - last) / 1000); last = now;
+    if (state !== 'pause') update(dt);
+    musicTick();
+    draw();
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

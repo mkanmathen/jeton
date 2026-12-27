@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jeton · tarayıcıda oynanan küçük oyunlar</title>
+<meta name="description" content="Jeton, tarayıcıda hemen oynanan küçük oyunların toplandığı yer. İndirme yok, kayıt yok, jeton gerekmez.">
+<meta property="og:title" content="Jeton">
+<meta property="og:description" content="Tarayıcıda hemen oynanan küçük oyunlar. İndirme yok, kayıt yok.">
+<meta property="og:type" content="website">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600&family=Barlow+Condensed:ital,wght@1,700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    /* layout: left-aligned masthead, then a grid of game cabinets; one dark arcade world, no light theme */
+    --void: #0b0a1f;
+    --panel: #15133a;
+    --line: #2d2a6b;
+    --coin: #ffb238;
+    --neon: #4fd8ff;
+    --ink: #f3f0ff;
+    --ink-dim: #a9a4d6;
+    --font-display: "Barlow Condensed", "Arial Narrow", "Helvetica Neue", sans-serif;
+    --font-body: "Barlow", "Helvetica Neue", Arial, sans-serif;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    background: var(--void); color: var(--ink);
+    font: 400 17px/1.5 var(--font-body);
+    min-height: 100vh; display: flex; flex-direction: column;
+  }
+  .wrap { width: min(1080px, 100%); margin: 0 auto; padding: 0 20px; }
+  header { padding: 48px 0 36px; border-bottom: 1px solid var(--line); }
+  .brand { display: flex; align-items: center; gap: 14px; }
+  .brand img { width: 52px; height: 52px; }
+  h1 {
+    margin: 0; font-family: var(--font-display); font-style: italic; font-weight: 700;
+    font-size: clamp(56px, 12vw, 96px); line-height: .9; text-transform: uppercase; letter-spacing: .01em;
+  }
+  .tagline { margin: 18px 0 0; max-width: 34em; font-size: 20px; color: var(--ink-dim); text-wrap: balance; }
+  .tagline b { color: var(--coin); font-weight: 600; }
+
+  main { flex: 1; padding: 36px 0 56px; }
+  h2 {
+    margin: 0 0 18px; font-size: 13px; font-weight: 600; letter-spacing: .16em; text-transform: uppercase; color: var(--ink-dim);
+  }
+  .games { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 24px; list-style: none; margin: 0; padding: 0; }
+  .game a {
+    display: flex; flex-direction: column; height: 100%;
+    background: var(--panel); border: 1px solid var(--line); color: inherit; text-decoration: none;
+    transition: transform .15s ease, border-color .15s ease;
+  }
+  .game a:hover { transform: translateY(-4px); border-color: var(--coin); }
+  .game a:focus-visible { outline: 3px solid var(--neon); outline-offset: 3px; }
+  .game svg { display: block; width: 100%; height: auto; aspect-ratio: 8 / 5; }
+  .info { display: flex; flex-direction: column; gap: 8px; padding: 18px 20px 20px; flex: 1; }
+  .game h3 { margin: 0; font-family: var(--font-display); font-style: italic; font-weight: 700; font-size: 34px; line-height: 1; text-transform: uppercase; }
+  .game p { margin: 0; color: var(--ink-dim); }
+  .meta { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: auto; padding-top: 10px; font-size: 13px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--neon); }
+  .play { color: var(--coin); margin-left: auto; }
+
+  footer { border-top: 1px solid var(--line); padding: 20px 0 28px; font-size: 14px; color: var(--ink-dim); }
+  @media (prefers-reduced-motion: reduce) { .game a { transition: none; } .game a:hover { transform: none; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="brand"><img src="favicon.svg" alt=""><h1>Jeton</h1></div>
+    <p class="tagline">Tarayıcıda hemen oynanan küçük oyunlar. İndirme yok, kayıt yok, <b>jeton gerekmez</b>.</p>
+  </div>
+</header>
+
+<main>
+  <div class="wrap">
+    <h2>Oyunlar</h2>
+    <ul class="games">
+      <li class="game">
+        <a href="oyunlar/tunel-yilani/">
+          <svg viewBox="0 0 400 250" role="img" aria-label="Neon çizgili bir tünelde, pembe bir engelin önünde uçan turuncu yılan">
+            <rect width="400" height="250" fill="#0b0a1f"/>
+            <g fill="none" stroke="#4fd8ff">
+              <circle cx="200" cy="125" r="300" fill="#1a1750" stroke="none"/>
+              <g stroke-width="1.5" opacity=".55">
+                <path d="M200 125L200-200M200 125L200 450M200 125L-125 125M200 125L525 125M200 125L-30-105M200 125L430 355M200 125L430-105M200 125L-30 355M200 125L75-175M200 125L325 425M200 125L325-175M200 125L75 425M200 125L-100 0M200 125L500 250M200 125L500 0M200 125L-100 250"/>
+              </g>
+              <circle cx="200" cy="125" r="232" stroke-width="3"/>
+              <circle cx="200" cy="125" r="150" stroke-width="2.5" opacity=".9"/>
+              <circle cx="200" cy="125" r="98" stroke-width="2" opacity=".8"/>
+              <circle cx="200" cy="125" r="62" stroke-width="1.5" opacity=".7"/>
+              <circle cx="200" cy="125" r="38" stroke-width="1.2" opacity=".6"/>
+              <circle cx="200" cy="125" r="22" stroke-width="1" opacity=".5"/>
+              <circle cx="200" cy="125" r="12" fill="#0b0a1f" stroke="none"/>
+            </g>
+            <path d="M138 125A62 62 0 0 1 262 125Z" fill="#ff3d7f" transform="rotate(-28 200 125)"/>
+            <path d="M158 168l7 9-7 9-7-9z" fill="#ffe066"/>
+            <circle cx="262" cy="196" r="6" fill="#ff6a3d"/>
+            <circle cx="252" cy="186" r="8" fill="#ffb238"/>
+            <circle cx="241" cy="175" r="10" fill="#ff6a3d"/>
+            <circle cx="229" cy="163" r="12" fill="#ffb238"/>
+            <ellipse cx="215" cy="149" rx="15" ry="14" fill="#ffc45e"/>
+          </svg>
+          <div class="info">
+            <h3>Tünel yılanı</h3>
+            <p>Yılanı tünelde uçur, dönen engellerin boşluğundan geç, ışık kürelerini topla. Hızlandıkça müzik de hızlanır.</p>
+            <div class="meta"><span>3D</span><span>Fare · klavye · dokunmatik</span><span class="play">Oyna →</span></div>
+          </div>
+        </a>
+      </li>
+    </ul>
+  </div>
+</main>
+
+<footer><div class="wrap">Oyunlar tarayıcında çalışır; rekorların yalnızca kendi cihazında saklanır.</div></footer>
+</body>
+</html>
