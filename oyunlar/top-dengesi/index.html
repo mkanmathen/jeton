@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Top dengesi · Jeton</title>
+<meta name="description" content="Boşlukta süzülen platformu eğ, topu düşürmeden altın elmasları topla. Tarayıcıda oynanan ücretsiz 3D denge oyunu.">
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../ortak/jeton.css">
+</head>
+<body>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="../../ortak/jeton.js"></script>
+<script>
+(function () {
+  'use strict';
+  var C = Jeton.colors, FULL = 6, R = 0.45, BR = 0.5, MAXB = 4, TILT = 0.3;
+  var view, board, deck, ball, gem, bumpers = [];
+  var half = FULL, bx = 0, bz = 0, vx = 0, vz = 0, tiltX = 0, tiltZ = 0;
+  var fallT = 0, fallY = 0, fallV = 0, picked = 0, bumpN = 0, lastDraw = 0;
+
+  // a random point on the deck, away from the ball and from the active bumpers
+  function freeSpot(api, margin, away) {
+    var x = 0, z = 0, lim = Math.max(0.5, half - margin);
+    for (var n = 0; n < 30; n++) {
+      x = api.rnd(-lim, lim); z = api.rnd(-lim, lim);
+      var ok = Math.hypot(x - bx, z - bz) > away;
+      for (var i = 0; ok && i < bumpN; i++) if (Math.hypot(x - bumpers[i].position.x, z - bumpers[i].position.z) < 1.7) ok = false;
+      if (ok) break;
+    }
+    return { x: x, z: z };
+  }
+  function placeGem(api) { var s = freeSpot(api, 0.8, 2); gem.position.set(s.x, 0.55, s.z); }
+
+  Jeton.game({
+    id: 'top-dengesi',
+    mode: '3d',
+    title: 'Top dengesi',
+    description: 'Platformu eğerek topu yuvarla, altın elmasları topla. Platform küçülür, kenardan düşme.',
+    controls: ['<b>Fare ya da parmak</b> ekranın ortasına göre platformu eğer', '<b>Ok tuşları / WASD</b> klavyeyle oynamak için'],
+    stats: [{ id: 'elmas', label: 'Elmas' }],
+    music: { preset: 2, bpm: 104 },
+
+    init: function (api) {
+      view = Jeton.three(api, { fov: 50, fog: false });
+      var pts = new Float32Array(240 * 3), i;
+      for (i = 0; i < 240; i++) {
+        var a = Math.random() * 6.283, e = Math.random() * 2 - 1, d = 70 + Math.random() * 60, c = Math.sqrt(1 - e * e);
+        pts[i * 3] = Math.cos(a) * c * d; pts[i * 3 + 1] = e * d - 20; pts[i * 3 + 2] = Math.sin(a) * c * d;
+      }
+      var sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(pts, 3));
+      view.scene.add(new THREE.Points(sg, new THREE.PointsMaterial({ color: C.dim, size: 0.6 })));
+
+      board = new THREE.Group(); view.scene.add(board);
+      var boxGeo = new THREE.BoxGeometry(FULL * 2, 0.5, FULL * 2);
+      deck = new THREE.Mesh(boxGeo, new THREE.MeshStandardMaterial({ color: C.wall, roughness: 0.8 }));
+      deck.position.y = -0.25; board.add(deck);
+      deck.add(new THREE.LineSegments(new THREE.EdgesGeometry(boxGeo), new THREE.LineBasicMaterial({ color: C.neon })));
+      ball = new THREE.Mesh(new THREE.IcosahedronGeometry(R, 1), new THREE.MeshStandardMaterial({ color: C.coin, emissive: C.orange, emissiveIntensity: 0.25, flatShading: true }));
+      board.add(ball);
+      gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.4), new THREE.MeshStandardMaterial({ color: C.gold, emissive: C.gold, emissiveIntensity: 0.8, flatShading: true }));
+      board.add(gem);
+      var bGeo = new THREE.CylinderGeometry(BR, BR, 0.7, 20);
+      var bMat = new THREE.MeshStandardMaterial({ color: C.danger, emissive: C.danger, emissiveIntensity: 0.45 });
+      for (i = 0; i < MAXB; i++) { var b = new THREE.Mesh(bGeo, bMat); b.position.y = 0.35; b.visible = false; b.userData.pop = 0; board.add(b); bumpers.push(b); }
+    },
+
+    reset: function (api) {
+      half = FULL; bx = 0; bz = 0; vx = 0; vz = 0; tiltX = 0; tiltZ = 0;
+      fallT = 0; fallY = 0; fallV = 0; picked = 0; bumpN = 0;
+      bumpers.forEach(function (b) { b.visible = false; b.userData.pop = 0; });
+      ball.rotation.set(0, 0, 0);
+      api.pointer.active = false; api.setStat('elmas', 0); placeGem(api);
+    },
+
+    update: function (dt, api) {
+      api.intensity = Math.min(1, api.time / 90);
+      if (fallT > 0) {                       // over the edge: drop for a moment, then end
+        fallT -= dt; fallV += 30 * dt; fallY -= fallV * dt; bx += vx * dt; bz += vz * dt;
+        if (fallT <= 0) api.gameOver({ title: 'Düştün!', text: picked + ' elmas topladın.' });
+        return;
+      }
+      half = Math.max(2.6, FULL - api.time * 0.03);
+
+      // wanted tilt, -1..1 on each axis
+      var tx = api.axisX(), tz = -api.axisY(), p = api.pointer, i;
+      if (!tx && !tz && p.active && (p.type === 'mouse' || p.down)) {
+        var s = Math.max(40, Math.min(api.width, api.height) * 0.32);
+        tx = api.clamp((p.x - api.width / 2) / s, -1, 1); tz = api.clamp((p.y - api.height / 2) / s, -1, 1);
+      }
+      var f = Math.min(1, 7 * dt); tiltX += (tx - tiltX) * f; tiltZ += (tz - tiltZ) * f;
+      var g = 15 + 12 * api.intensity, drag = Math.max(0, 1 - 0.5 * dt);
+      vx = (vx + tiltX * g * dt) * drag; vz = (vz + tiltZ * g * dt) * drag;
+      bx += vx * dt; bz += vz * dt;
+      ball.rotation.z -= vx * dt / R; ball.rotation.x += vz * dt / R;
+
+      // a new bumper every 14 seconds
+      if (bumpN < Math.min(MAXB, Math.floor(api.time / 14))) {
+        var spot = freeSpot(api, 1.2, 3), nb = bumpers[bumpN];
+        nb.position.x = spot.x; nb.position.z = spot.z; nb.visible = true; nb.userData.pop = 1; bumpN++; api.sfx.tick();
+      }
+      var lim = half - 0.8;
+      for (i = 0; i < bumpN; i++) {
+        var m = bumpers[i].position;
+        m.x = api.clamp(m.x, -lim, lim); m.z = api.clamp(m.z, -lim, lim);
+        var dx = bx - m.x, dz = bz - m.z, d = Math.hypot(dx, dz);
+        if (d < R + BR && d > 0.0001) {       // bounce off and get an extra kick
+          var nx = dx / d, nz = dz / d, vn = vx * nx + vz * nz;
+          bx = m.x + nx * (R + BR); bz = m.z + nz * (R + BR);
+          if (vn < 0) { vx -= 2 * vn * nx; vz -= 2 * vn * nz; }
+          vx += nx * 5; vz += nz * 5; bumpers[i].userData.pop = 1; api.sfx.bounce();
+        }
+      }
+
+      var gp = gem.position;
+      if (Math.abs(gp.x) > half - 0.5 || Math.abs(gp.z) > half - 0.5) placeGem(api);
+      if (Math.hypot(gp.x - bx, gp.z - bz) < 0.95) { picked++; api.setStat('elmas', picked); api.sfx.pick(); placeGem(api); }
+
+      if (Math.abs(bx) > half + 0.15 || Math.abs(bz) > half + 0.15) { fallT = 0.7; api.sfx.tone('sine', 520, 110, 0.6, 0.25); }
+      api.setScore(picked * 10 + api.time);
+    },
+
+    draw: function (api) {
+      var now = performance.now(), fdt = api.state === 'pause' ? 0 : Math.min(0.05, (now - lastDraw) / 1000); lastDraw = now;
+      var k = Math.max(1, 0.85 / view.camera.aspect);     // step back on narrow screens
+      view.camera.position.set(0, 14 * k, 10 * k); view.camera.lookAt(0, 0, 0.5);
+      board.rotation.z = -tiltX * TILT; board.rotation.x = tiltZ * TILT;
+      deck.scale.set(half / FULL, 1, half / FULL);
+      ball.position.set(bx, R + fallY, bz);
+      gem.rotation.y += 2.4 * fdt;
+      for (var i = 0; i < bumpers.length; i++) {
+        var b = bumpers[i]; b.userData.pop = Math.max(0, b.userData.pop - 4 * fdt);
+        b.scale.setScalar(1 + 0.3 * b.userData.pop);
+      }
+      view.render();
+    }
+  });
+})();
+</script>
+</body>
+</html>

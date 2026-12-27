@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Yukarı · Jeton</title>
+<meta name="description" content="Kendi kendine zıplayan topu platformlara yönlendir ve tırmanabildiğin kadar tırman. Ücretsiz tarayıcı oyunu.">
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../ortak/jeton.css">
+</head>
+<body>
+<script src="../../ortak/jeton.js"></script>
+<script>
+(function () {
+  'use strict';
+  var C = Jeton.colors, R = 11, G = 1500, BOUNCE = 720, SPRING = 1150;
+  // World y grows downwards; the ball climbs towards negative y. camY is the world y at the top of the screen.
+  // Platform kinds: 0 normal, 1 moving, 2 crumbling (one use), 3 spring.
+  var W = 320, bx = 0, by = 0, vy = 0, camY = 0, plats = [], topY = 0, climbed = 0, tx = 0, usePointer = false, lastH = 0;
+
+  function diff() { return Math.min(1, climbed / 9000); }
+  function fill(api) {               // add platforms until they reach above the screen
+    var d = diff(), r, kind, pw;
+    while (topY > camY - 120 && plats.length < 200) {
+      topY -= api.rnd(48 + 40 * d, 78 + 58 * d);     // never more than a normal bounce (about 170 px)
+      r = Math.random(); kind = 0;
+      if (topY < -500) {
+        if (r < 0.07) kind = 3;
+        else if (r < 0.15 + 0.22 * d) kind = 1;
+        else if (r < 0.19 + 0.46 * d) kind = 2;
+      }
+      pw = 78 - 22 * d;
+      plats.push({ x: api.rnd(pw / 2 + 4, W - pw / 2 - 4), y: topY, w: pw, kind: kind, vx: kind === 1 ? (Math.random() < 0.5 ? -1 : 1) * api.rnd(60, 90 + 80 * d) : 0, gone: false, a: 1 });
+    }
+  }
+  function aim(api) { tx = api.clamp(api.pointer.x - (api.width - W) / 2, R, W - R); usePointer = true; }
+
+  Jeton.game({
+    id: 'yukari',
+    title: 'Yukarı',
+    description: 'Top kendi zıplar, sen sağa sola taşırsın. Platformdan platforma tırman, aşağıda kalma.',
+    controls: ['<b>Fare ya da parmak</b> topu sağa sola taşır', '<b>Ok tuşları / A D</b> ile kenardan öbür kenara geçebilirsin', '<b>Yeşil yay</b> yükseğe fırlatır, <b>soluk platform</b> bir kez taşır'],
+    music: { preset: 1, bpm: 114 },
+
+    reset: function (api) {
+      W = Math.max(200, Math.min(api.width, 520));
+      bx = W / 2; by = -R; vy = -BOUNCE; tx = bx; usePointer = false; climbed = 0;
+      camY = 70 - api.height;        // the first platform is a full-width floor near the bottom of the screen
+      plats = [{ x: W / 2, y: 0, w: W, kind: 0, vx: 0, gone: false, a: 1 }];
+      topY = 0; lastH = api.height;
+      fill(api);
+    },
+    resize: function (api) {         // keep the ball where it is on screen when the height changes
+      if (lastH) camY += lastH - api.height;
+      lastH = api.height;
+    },
+    onPointerMove: function (api) { aim(api); },
+    onPointerDown: function (api) { aim(api); },
+
+    update: function (dt, api) {
+      var h = api.height, d = diff(), ax = api.axisX(), i, p;
+      api.intensity = d;
+      if (ax) { usePointer = false; bx += ax * 440 * dt; }
+      else if (usePointer) bx += api.clamp(tx - bx, -900 * dt, 900 * dt);
+      if (bx < 0) bx += W; else if (bx >= W) bx -= W;          // wrap around the sides
+
+      for (i = plats.length - 1; i >= 0; i--) {
+        p = plats[i];
+        if (p.vx) { p.x += p.vx * dt; if (p.x < p.w / 2) { p.x = p.w / 2; p.vx = -p.vx; } else if (p.x > W - p.w / 2) { p.x = W - p.w / 2; p.vx = -p.vx; } }
+        if (p.gone) { p.a -= 3 * dt; p.y += 160 * dt; }
+        if (p.a <= 0 || p.y > camY + h + 60) plats.splice(i, 1);
+      }
+
+      var prevBottom = by + R;
+      vy += G * dt; by += vy * dt;
+      if (vy > 0) {
+        for (i = 0; i < plats.length; i++) {
+          p = plats[i];
+          if (p.gone || prevBottom > p.y + 1 || by + R < p.y || Math.abs(bx - p.x) > p.w / 2 + R * 0.5) continue;
+          by = p.y - R;
+          if (p.kind === 3) { vy = -SPRING; api.sfx.jump(); } else { vy = -BOUNCE; api.sfx.bounce(); }
+          if (p.kind === 2) { p.gone = true; api.sfx.noise('bandpass', 900, 300, 0.12, 0.2); }
+          break;
+        }
+      }
+      climbed = Math.max(climbed, -by);
+
+      // the view follows the ball up, and after the first seconds it also creeps up by itself, faster and faster
+      var target = by - h * 0.45;
+      if (target < camY) camY += (target - camY) * Math.min(1, 10 * dt);
+      if (api.time > 10) camY -= (10 + 45 * d + (api.time - 10) * 0.3) * dt;
+      fill(api);
+      api.setScore(climbed / 10);
+      if (by - R > camY + h) api.gameOver({ title: 'Düştün!', text: 'Platformları kaçırdın.' });
+    },
+
+    draw: function (api) {
+      var g = api.ctx, w = api.width, h = api.height, x0 = Math.round((w - W) / 2), i, p, y;
+      g.fillStyle = C.wall; g.fillRect(0, 0, w, h);
+      g.fillStyle = C.void; g.fillRect(x0, 0, W, h);
+      g.save();
+      g.beginPath(); g.rect(x0, 0, W, h); g.clip();
+      g.strokeStyle = C.line; g.lineWidth = 1; g.beginPath();
+      var o = ((-camY * 0.5) % 80 + 80) % 80;
+      for (y = o - 80; y < h; y += 80) { g.moveTo(x0, y); g.lineTo(x0 + W, y); }
+      g.stroke();
+
+      for (i = 0; i < plats.length; i++) {
+        p = plats[i]; y = p.y - camY;
+        if (y < -30 || y > h + 30) continue;
+        var px = x0 + p.x - p.w / 2;
+        g.globalAlpha = Math.max(0, p.a);
+        g.fillStyle = p.kind === 1 ? C.violet : p.kind === 2 ? C.dim : p.kind === 3 ? C.green : C.neon;
+        if (p.kind === 2) {              // broken into three pieces so it reads as fragile
+          var third = p.w / 3;
+          g.fillRect(px, y, third - 3, 9); g.fillRect(px + third, y, third - 3, 9); g.fillRect(px + third * 2, y, third, 9);
+        } else g.fillRect(px, y, p.w, 9);
+        if (p.kind === 3) { g.fillStyle = C.gold; g.fillRect(x0 + p.x - 9, y - 7, 18, 3); g.fillRect(x0 + p.x - 6, y - 3, 12, 3); }
+      }
+      g.globalAlpha = 1;
+
+      g.fillStyle = api.state === 'over' ? C.danger : C.coin; g.shadowColor = g.fillStyle; g.shadowBlur = 12;
+      var sy = by - camY;
+      for (i = -1; i <= 1; i++) {        // also draw the copy that shows through the other edge
+        if (i && (bx + i * W < -R || bx + i * W > W + R)) continue;
+        g.beginPath(); g.arc(x0 + bx + i * W, sy, R, 0, 6.283); g.fill();
+      }
+      g.restore();
+      if (x0 > 0) {
+        g.strokeStyle = C.neon; g.lineWidth = 2; g.beginPath();
+        g.moveTo(x0, 0); g.lineTo(x0, h); g.moveTo(x0 + W, 0); g.lineTo(x0 + W, h); g.stroke();
+      }
+    }
+  });
+})();
+</script>
+</body>
+</html>

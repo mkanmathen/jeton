@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Köprü koşusu · Jeton</title>
+<meta name="description" content="Boşlukta asılı dar köprüde topu yönlendir, boşlukların üstünden zıpla. Tarayıcıda oynanan ücretsiz 3D oyun.">
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../ortak/jeton.css">
+</head>
+<body>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="../../ortak/jeton.js"></script>
+<script>
+(function () {
+  'use strict';
+  var C = Jeton.colors, R = 0.45, G = 26, XLIM = 4.2;
+  var view, ball, segs = [], pool = [], bodyGeo, bodyMat, edgeGeo, edgeMat;
+  var bx, by, vy, tx, speed, dist, falling, hw = 5;
+
+  // A segment starts at z0 (its near end) and runs len towards -z; cx is its middle, w its width.
+  function addSeg(z0, len, cx, w) {
+    var s = pool.pop();
+    if (!s) {
+      s = { group: new THREE.Group(), body: new THREE.Mesh(bodyGeo, bodyMat), e1: new THREE.Mesh(edgeGeo, edgeMat), e2: new THREE.Mesh(edgeGeo, edgeMat) };
+      s.group.add(s.body); s.group.add(s.e1); s.group.add(s.e2);
+    }
+    s.z0 = z0; s.len = len; s.cx = cx; s.w = w;
+    s.body.scale.set(w, 1, len); s.body.position.set(0, -0.25, -len / 2);
+    s.e1.scale.x = w; s.e1.position.set(0, 0.01, -0.1);
+    s.e2.scale.x = w; s.e2.position.set(0, 0.01, -len + 0.1);
+    s.group.position.set(cx, 0, z0);
+    view.scene.add(s.group); segs.push(s);
+  }
+  // Gaps and lengths are measured in travel time, so a jump always clears a gap at any speed.
+  function extend(api) {
+    var last = segs[segs.length - 1], I = api.intensity;
+    while (last.z0 - last.len > -150) {
+      var gap = speed * api.rnd(0.17, 0.27), len = speed * api.rnd(0.9, 1.5);
+      var w = Math.max(1.7, 5 - 3 * I + api.rnd(-0.4, 0.4)), lim = XLIM - w / 2;
+      var cx = api.clamp(last.cx + api.rnd(-1, 1) * (1.2 + 1.4 * I), -lim, lim);
+      addSeg(last.z0 - last.len - gap, len, cx, w);
+      last = segs[segs.length - 1];
+    }
+  }
+  function supported() {
+    for (var i = 0; i < segs.length; i++) {
+      var s = segs[i];
+      if (s.z0 + 0.3 >= 0 && s.z0 - s.len - 0.3 <= 0 && Math.abs(bx - s.cx) < s.w / 2 + 0.2) return true;
+    }
+    return false;
+  }
+  function jump(api) { if (!falling && by === 0 && vy === 0) { vy = 8.5; api.sfx.jump(); } }
+  function steer(api) { tx = api.clamp((api.pointer.x / api.width * 2 - 1) * hw, -XLIM, XLIM); }
+
+  Jeton.game({
+    id: 'kopru-kosusu',
+    mode: '3d',
+    title: 'Köprü koşusu',
+    description: 'Top, boşlukta asılı dar köprüde yuvarlanır. Sağa sola yönlendir, boşlukların üstünden zıpla, düşme.',
+    controls: ['<b>Fare ya da parmak</b> topu sağa sola taşır, <b>tıklamak ya da dokunmak</b> zıplatır', '<b>Ok tuşları / A D</b> yönlendirir, <b>Boşluk / yukarı ok</b> zıplatır'],
+    music: { preset: 1, bpm: 122 },
+
+    init: function (api) {
+      view = Jeton.three(api, { fov: 65, fogNear: 55, fogFar: 150 });
+      bodyGeo = new THREE.BoxGeometry(1, 0.5, 1);
+      bodyMat = new THREE.MeshStandardMaterial({ color: C.violet, emissive: C.violet, emissiveIntensity: 0.2, roughness: 0.7 });
+      edgeGeo = new THREE.BoxGeometry(1, 0.04, 0.2);
+      edgeMat = new THREE.MeshBasicMaterial({ color: C.neon });
+      ball = new THREE.Mesh(new THREE.IcosahedronGeometry(R, 1), new THREE.MeshStandardMaterial({ color: C.coin, emissive: C.coin, emissiveIntensity: 0.35, flatShading: true }));
+      view.scene.add(ball);
+    },
+
+    reset: function (api) {
+      segs.forEach(function (s) { view.scene.remove(s.group); pool.push(s); });
+      segs.length = 0;
+      bx = 0; by = 0; vy = 0; tx = 0; speed = 14; dist = 0; falling = false;
+      addSeg(8, 50, 0, 5);          // a long, wide first segment
+      extend(api);
+    },
+
+    onKey: function (k, api) { if (k === 'space' || k === 'ArrowUp' || k === 'w') jump(api); },
+    onPointerMove: function (api) { steer(api); },
+    onPointerDown: function (api) { steer(api); jump(api); },
+
+    update: function (dt, api) {
+      api.intensity = Math.min(1, api.time / 90);
+      speed = 14 + 15 * api.intensity;
+      var step = speed * dt, ax = api.axisX();
+      dist += step;
+      if (!falling) {
+        if (ax) { bx = api.clamp(bx + ax * 8 * dt, -XLIM - 1.5, XLIM + 1.5); tx = bx; }
+        else bx += (tx - bx) * Math.min(1, 12 * dt);
+      }
+      for (var i = segs.length - 1; i >= 0; i--) {
+        var s = segs[i]; s.z0 += step; s.group.position.z = s.z0;
+        if (s.z0 - s.len > 22 && segs.length > 1) { view.scene.remove(s.group); pool.push(s); segs.splice(i, 1); }
+      }
+      extend(api);
+
+      if (falling) {
+        vy -= G * dt; by += vy * dt;
+        if (by < -7) { api.gameOver({ title: 'Düştün!', text: 'Boşlukların üstünden zıpla, kenardan taşma.' }); return; }
+      } else if (by > 0 || vy > 0) {
+        vy -= G * dt; by += vy * dt;
+        if (by <= 0) { if (supported()) { by = 0; vy = 0; api.sfx.bounce(); } else falling = true; }
+      } else if (!supported()) { falling = true; vy = 0; }
+
+      ball.rotation.x -= step / R;
+      api.setScore(dist / 3);
+    },
+
+    draw: function (api) {
+      // fixed camera, pulled back on narrow screens until the whole bridge width fits;
+      // hw is the half-width visible at the ball, used to put the ball under the pointer
+      var a = api.width / api.height, per = 0.637 * a * 10.3, k = api.clamp(5 / per, 1, 2.2);
+      hw = per * k;
+      view.camera.position.set(0, 5 * k, 9 * k); view.camera.lookAt(0, 0, -6);
+      ball.position.set(bx, R + by, 0);
+      view.render();
+    }
+  });
+})();
+</script>
+</body>
+</html>

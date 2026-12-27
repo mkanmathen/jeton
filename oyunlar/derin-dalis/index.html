@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Derin dalış · Jeton</title>
+<meta name="description" content="Denizaltıyla hendeğe dal, mayın ve kayalardan kaç, hava kabarcıklarını topla. Ücretsiz tarayıcı oyunu.">
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../ortak/jeton.css">
+</head>
+<body>
+<script src="../../ortak/jeton.js"></script>
+<script>
+(function () {
+  'use strict';
+  var C = Jeton.colors, SUB = 11;       // SUB: collision radius of the submarine
+  // sx: submarine x in pixels from the trench centre, sy: screen y.
+  // objs: mines { mine, nx, y } and rocks { side, len, hh, y }; nx and len are fractions of the trench width.
+  var sx, sy, objs, bubbles, air, depth, spawnD, bubT, usePtr, specks, beepT, picked;
+
+  function trench(api) { return Math.min(api.width, 760); }
+  function level(api) { return api.time / 80; }
+  function speedOf(api) { var l = level(api); return 120 + 200 * Math.min(1, l) + 110 * api.clamp(l - 1, 0, 1.5); }
+
+  function spawn(api) {
+    var l = Math.min(1, level(api)), y = api.height + 90;
+    if (Math.random() < 0.45) {
+      objs.push({ mine: false, side: Math.random() < 0.5 ? 0 : 1, len: api.rnd(0.2, 0.38 + 0.17 * l), hh: api.rnd(40, 70), y: y });
+    } else {
+      var nx = api.rnd(0.08, 0.92);
+      objs.push({ mine: true, nx: nx, y: y });
+      if (l > 0.5 && Math.random() < 0.4) objs.push({ mine: true, nx: (nx + api.rnd(0.35, 0.65)) % 1 * 0.84 + 0.08, y: y + api.rnd(-20, 20) });
+    }
+  }
+  function hitsRock(o, x, y, pw) {       // x: distance from the trench's left wall; the triangle is grown by the sub's size
+    var t = o.side ? pw - x : x, L = o.len * pw + 8;
+    return t < L && Math.abs(y - o.y) < (o.hh + 8) * (1 - t / L);
+  }
+
+  Jeton.game({
+    id: 'derin-dalis',
+    title: 'Derin dalış',
+    description: 'Hendeğin dibine doğru dal. Mayınlara ve kayalara değme, kabarcıklarla havanı tazele.',
+    controls: ['<b>Fare ya da parmak</b> denizaltıyı çeker', '<b>Ok tuşları / WASD</b> dört yöne sürer', '<b>Kabarcıklar</b> havayı doldurur'],
+    stats: [{ id: 'hava', label: 'Hava' }],
+    music: { preset: 4, bpm: 100 },
+
+    init: function () {
+      specks = [];
+      for (var i = 0; i < 26; i++) specks.push({ nx: Math.random(), ny: Math.random() });
+    },
+    reset: function (api) {
+      sx = 0; sy = 90 + (api.height - 90) * 0.3; objs = []; bubbles = [];
+      air = 100; depth = 0; spawnD = 420; bubT = 2.5; usePtr = false; beepT = 0; picked = 0;
+      api.pointer.active = false; api.setStat('hava', 100);
+    },
+    onPointerMove: function () { usePtr = true; },
+    onPointerDown: function () { usePtr = true; },
+
+    update: function (dt, api) {
+      var w = api.width, h = api.height, pw = trench(api), l = level(api), v = speedOf(api), i, o, dx, dy;
+      api.intensity = Math.min(1, l);
+
+      var ax = api.axisX(), ay = -api.axisY();
+      if (ax || ay) { usePtr = false; sx += ax * 330 * dt; sy += ay * 330 * dt; }
+      else if (usePtr) {                 // glide towards the pointer; a finger sits below the sub, not on it
+        dx = api.pointer.x - w / 2 - sx; dy = api.pointer.y - (api.pointer.type === 'touch' ? 50 : 0) - sy;
+        var d = Math.sqrt(dx * dx + dy * dy), step = Math.min(d * Math.min(1, 7 * dt), 520 * dt);
+        if (d > 0.5) { sx += dx / d * step; sy += dy / d * step; }
+      }
+      sx = api.clamp(sx, -pw / 2 + 16, pw / 2 - 16); sy = api.clamp(sy, 108, Math.max(108, h - 24));
+
+      depth += v * dt; api.setScore(depth / 10);
+      for (i = 0; i < specks.length; i++) { specks[i].ny -= v * 0.5 * dt / h; if (specks[i].ny < 0) { specks[i].ny += 1; specks[i].nx = Math.random(); } }
+
+      spawnD -= v * dt;
+      if (spawnD <= 0) { spawnD = Math.max(120, 250 - 110 * Math.min(1, l)) * api.rnd(0.8, 1.2); spawn(api); }
+      bubT -= dt;
+      if (bubT <= 0) { bubT = api.rnd(1.8, 3); bubbles.push({ nx: api.rnd(0.1, 0.9), y: h + 30 }); }
+
+      var px = sx + pw / 2;
+      for (i = objs.length - 1; i >= 0; i--) {
+        o = objs[i]; o.y -= v * dt;
+        if (o.y < -110) { objs.splice(i, 1); continue; }
+        if (o.mine) {
+          dx = o.nx * pw - px; dy = o.y - sy;
+          if (dx * dx + dy * dy < (SUB + 11) * (SUB + 11)) { api.gameOver({ title: 'Mayına çarptın!', text: Math.floor(depth / 10) + ' metre derine indin.' }); return; }
+        } else if (hitsRock(o, px, sy, pw)) { api.gameOver({ title: 'Kayaya çarptın!', text: Math.floor(depth / 10) + ' metre derine indin.' }); return; }
+      }
+      for (i = bubbles.length - 1; i >= 0; i--) {
+        var b = bubbles[i]; b.y -= (v + 30) * dt;
+        dx = b.nx * pw - px; dy = b.y - sy;
+        if (dx * dx + dy * dy < 26 * 26) { bubbles.splice(i, 1); air = Math.min(100, air + 24); picked++; api.sfx.pick(); continue; }
+        if (b.y < 60) bubbles.splice(i, 1);
+      }
+
+      air -= (5.5 + 3 * Math.min(1, l)) * dt;
+      api.setStat('hava', Math.max(0, Math.ceil(air)));
+      if (air <= 0) { api.gameOver({ title: 'Havan bitti!', text: Math.floor(depth / 10) + ' metre derine indin.' }); return; }
+      if (air < 25) { beepT -= dt; if (beepT <= 0) { beepT = 0.8; api.sfx.tick(); } }
+    },
+
+    draw: function (api) {
+      var g = api.ctx, w = api.width, h = api.height, pw = trench(api), left = (w - pw) / 2, l = Math.min(1, level(api)), i, o;
+      g.fillStyle = C.void; g.fillRect(0, 0, w, h);
+      g.globalAlpha = 0.14 * (1 - l); g.fillStyle = C.neon; g.fillRect(left, 0, pw, h); g.globalAlpha = 1;   // surface light fades with depth
+      g.fillStyle = C.line;
+      for (i = 0; i < specks.length; i++) g.fillRect(left + specks[i].nx * pw, specks[i].ny * h, 2, 2);
+
+      // rocks and trench walls
+      g.fillStyle = C.wall; g.strokeStyle = C.danger; g.lineWidth = 2; g.lineJoin = 'round';
+      for (i = 0; i < objs.length; i++) {
+        o = objs[i]; if (o.mine) continue;
+        var wx = o.side ? left + pw : left, tip = o.side ? wx - o.len * pw : wx + o.len * pw;
+        g.beginPath(); g.moveTo(wx, o.y - o.hh); g.lineTo(tip, o.y - 6); g.lineTo(tip, o.y + 6); g.lineTo(wx, o.y + o.hh); g.closePath(); g.fill(); g.stroke();
+      }
+      g.fillRect(0, 0, left, h); g.fillRect(left + pw, 0, w - left - pw, h);
+      g.strokeStyle = C.line; g.beginPath(); g.moveTo(left, 0); g.lineTo(left, h); g.moveTo(left + pw, 0); g.lineTo(left + pw, h); g.stroke();
+
+      // mines
+      g.fillStyle = C.danger; g.strokeStyle = C.danger; g.lineWidth = 3; g.lineCap = 'round';
+      for (i = 0; i < objs.length; i++) {
+        o = objs[i]; if (!o.mine) continue;
+        var mx = left + o.nx * pw;
+        g.beginPath();
+        for (var k = 0; k < 4; k++) { var a = k * Math.PI / 4; g.moveTo(mx - Math.cos(a) * 15, o.y - Math.sin(a) * 15); g.lineTo(mx + Math.cos(a) * 15, o.y + Math.sin(a) * 15); }
+        g.stroke();
+        g.beginPath(); g.arc(mx, o.y, 10, 0, 6.283); g.fill();
+      }
+      // bubbles
+      g.strokeStyle = C.gold; g.lineWidth = 2.5;
+      for (i = 0; i < bubbles.length; i++) {
+        var bx = left + bubbles[i].nx * pw + Math.sin(bubbles[i].y / 30) * 4;
+        g.beginPath(); g.arc(bx, bubbles[i].y, 9, 0, 6.283); g.stroke();
+        g.beginPath(); g.arc(bx - 3, bubbles[i].y - 3, 2, 0, 6.283); g.stroke();
+      }
+
+      // submarine
+      var x = w / 2 + sx, over = api.state === 'over';
+      g.fillStyle = C.orange; g.fillRect(x - 24, sy - 7, 6, 14); g.fillRect(x - 4, sy - 16, 9, 8);
+      g.shadowColor = C.coin; g.shadowBlur = 12; g.fillStyle = over ? C.danger : C.coin;
+      g.beginPath(); g.ellipse(x, sy, 19, 10, 0, 0, 6.283); g.fill(); g.shadowBlur = 0;
+      g.fillStyle = C.neon; g.beginPath(); g.arc(x + 8, sy - 1, 4, 0, 6.283); g.fill();
+
+      // darkness closes in around the submarine as it goes deeper
+      if (l > 0.02) {
+        var dark = g.createRadialGradient(x, sy, 80, x, sy, 80 + Math.max(h, w) * 0.5);
+        dark.addColorStop(0, 'rgba(11,10,31,0)'); dark.addColorStop(1, 'rgba(11,10,31,' + (0.6 * l).toFixed(3) + ')');
+        g.fillStyle = dark; g.fillRect(0, 0, w, h);
+      }
+      // air bar
+      var bw = Math.min(200, pw - 40);
+      g.fillStyle = C.wall; g.fillRect(w / 2 - bw / 2, 94, bw, 6);
+      g.fillStyle = air < 25 ? C.danger : C.neon; g.fillRect(w / 2 - bw / 2, 94, bw * api.clamp(air / 100, 0, 1), 6);
+    }
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 250" role="img" aria-label="Dokuz hücreli pembe duvarın yeşil çerçeveli deliğine giren turuncu küp">
+<rect width="400" height="250" fill="#0b0a1f"/>
+<g stroke="#4fd8ff" stroke-width="2"><path d="M110 35L20 0M290 35L380 0M110 215L20 250M290 215l90 35"/></g>
+<g fill="#ff3d7f" opacity=".85"><path d="M112 37h56v56h-56zM172 37h56v56h-56zM232 37h56v56h-56zM112 97h56v56h-56zM232 97h56v56h-56zM112 157h56v56h-56zM172 157h56v56h-56zM232 157h56v56h-56z"/></g>
+<path d="M172 97h56v56h-56z" fill="none" stroke="#5dfc9b" stroke-width="3"/>
+<path d="M182 110h34v34h-34z" fill="#ffb238"/><path d="M182 110l6-6h34l-6 6z" fill="#ffe066"/><path d="M216 110l6-6v34l-6 6z" fill="#ff6a3d"/>
+</svg>

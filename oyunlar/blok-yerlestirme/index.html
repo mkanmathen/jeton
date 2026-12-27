@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blok yerleştirme · Jeton</title>
+<meta name="description" content="Parçaları tahtaya yerleştir, satır ve sütunları doldurup temizle. Tarayıcıda oynanan ücretsiz bulmaca oyunu.">
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../ortak/jeton.css">
+</head>
+<body>
+<script src="../../ortak/jeton.js"></script>
+<script>
+(function () {
+  'use strict';
+  var C = Jeton.colors, N = 8;
+  var PAL = [C.neon, C.coin, C.green, C.violet, C.orange, C.gold];
+  // pieces never rotate, so every orientation is its own shape: [x, y] cells
+  var SHAPES = [
+    [[0, 0]],
+    [[0, 0], [1, 0]], [[0, 0], [0, 1]],
+    [[0, 0], [1, 0], [2, 0]], [[0, 0], [0, 1], [0, 2]],
+    [[0, 0], [1, 0], [0, 1]], [[0, 0], [1, 0], [1, 1]], [[0, 0], [0, 1], [1, 1]], [[1, 0], [0, 1], [1, 1]],
+    [[0, 0], [1, 0], [0, 1], [1, 1]],
+    [[0, 0], [1, 0], [2, 0], [3, 0]], [[0, 0], [0, 1], [0, 2], [0, 3]],
+    [[0, 0], [1, 0], [2, 0], [1, 1]], [[1, 0], [0, 1], [1, 1], [2, 1]], [[0, 0], [0, 1], [0, 2], [1, 1]], [[1, 0], [1, 1], [1, 2], [0, 1]],
+    [[0, 0], [1, 0], [2, 0], [3, 0], [4, 0]], [[0, 0], [0, 1], [0, 2], [0, 3], [0, 4]],
+    [[0, 0], [0, 1], [0, 2], [1, 2], [2, 2]], [[0, 0], [1, 0], [2, 0], [2, 1], [2, 2]], [[0, 0], [1, 0], [2, 0], [0, 1], [0, 2]], [[2, 0], [2, 1], [0, 2], [1, 2], [2, 2]]
+  ];
+  var board = [], tray = [null, null, null], fx = [], lines, drag, kbSel;
+
+  // small pieces are common early, big ones take over as the score grows
+  function newPiece(api) {
+    var I = api.clamp(api.score / 1500, 0, 1), total = 0, ws = [], i, n, w;
+    for (i = 0; i < SHAPES.length; i++) {
+      n = SHAPES[i].length;
+      w = n <= 2 ? 1.2 - 0.7 * I : n === 3 ? 1.2 : n === 4 ? 0.8 + 0.4 * I : 0.4 + 0.8 * I;
+      ws.push(w); total += w;
+    }
+    var pick = Math.random() * total;
+    for (i = 0; i < ws.length - 1; i++) { pick -= ws[i]; if (pick <= 0) break; }
+    var cells = SHAPES[i], pw = 0, ph = 0;
+    cells.forEach(function (c) { pw = Math.max(pw, c[0] + 1); ph = Math.max(ph, c[1] + 1); });
+    return { cells: cells, w: pw, h: ph, color: PAL[i % PAL.length] };
+  }
+  function fits(p, gx, gy) {
+    for (var i = 0; i < p.cells.length; i++) {
+      var x = gx + p.cells[i][0], y = gy + p.cells[i][1];
+      if (x < 0 || y < 0 || x >= N || y >= N || board[y * N + x]) return false;
+    }
+    return true;
+  }
+  function anyFit(p) {
+    for (var y = 0; y <= N - p.h; y++) for (var x = 0; x <= N - p.w; x++) if (fits(p, x, y)) return true;
+    return false;
+  }
+  function place(i, gx, gy, api) {
+    var p = tray[i], full = [], x, y, k, ok;
+    p.cells.forEach(function (c) { board[(gy + c[1]) * N + gx + c[0]] = p.color; });
+    api.addScore(p.cells.length); tray[i] = null; kbSel = null; drag = null;
+    // find every full row and column first, then clear them together
+    for (y = 0; y < N; y++) { ok = true; for (x = 0; x < N; x++) if (!board[y * N + x]) ok = false; if (ok) full.push({ row: y }); }
+    for (x = 0; x < N; x++) { ok = true; for (y = 0; y < N; y++) if (!board[y * N + x]) ok = false; if (ok) full.push({ col: x }); }
+    full.forEach(function (f) {
+      for (k = 0; k < N; k++) {
+        var idx = f.row != null ? f.row * N + k : k * N + f.col;
+        if (board[idx]) { fx.push({ i: idx, t: 0.35, color: board[idx] }); board[idx] = null; }
+      }
+    });
+    if (full.length) {
+      lines += full.length; api.addScore(10 * full.length * full.length); api.setStat('satir', lines);
+      if (full.length > 1) api.sfx.win(); else api.sfx.pick();
+    } else api.sfx.bounce();
+    api.intensity = Math.min(1, api.score / 1500);
+    if (!tray[0] && !tray[1] && !tray[2]) tray = [newPiece(api), newPiece(api), newPiece(api)];
+    if (!tray.some(function (q) { return q && anyFit(q); })) api.gameOver({ title: 'Yer kalmadı', text: lines + ' satır temizledin.' });
+  }
+  function layout(api) {
+    var cell = Math.max(8, Math.floor(Math.min((api.width - 24) / N, (api.height - 102) / 11.2, 64))), bw = cell * N;
+    var by = 90 + Math.max(0, (api.height - 102 - cell * 11.2) / 2);
+    return { cell: cell, bw: bw, bx: (api.width - bw) / 2, by: by, trayY: by + bw + cell * 0.3, trayH: cell * 2.9, tc: cell * 0.5 };
+  }
+  // board cell under the top-left of the dragged piece; touch lifts the piece above the finger
+  function dragCell(api, L) {
+    var p = tray[drag.i], lift = api.pointer.type === 'mouse' ? 0 : L.cell * 1.6;
+    var px = api.pointer.x - p.w * L.cell / 2, py = api.pointer.y - lift - p.h * L.cell / 2;
+    return { px: px, py: py, gx: Math.round((px - L.bx) / L.cell), gy: Math.round((py - L.by) / L.cell) };
+  }
+  function drawPiece(g, p, x, y, s, color) {
+    g.fillStyle = color || p.color;
+    for (var i = 0; i < p.cells.length; i++) g.fillRect(x + p.cells[i][0] * s + 1, y + p.cells[i][1] * s + 1, s - 2, s - 2);
+  }
+
+  Jeton.game({
+    id: 'blok-yerlestirme',
+    title: 'Blok yerleştirme',
+    description: 'Üç parçayı tahtaya yerleştir. Dolan satır ve sütunlar temizlenir; hiçbir parça sığmayınca oyun biter.',
+    controls: ['<b>Sürükle</b> parçayı tahtaya bırakır', '<b>1 2 3</b> parça seçer, <b>ok tuşları</b> taşır, <b>Boşluk</b> yerleştirir'],
+    stats: [{ id: 'satir', label: 'Satır' }],
+    music: { preset: 4, bpm: 104 },
+
+    reset: function (api) {
+      board = []; for (var i = 0; i < N * N; i++) board.push(null);
+      fx = []; lines = 0; drag = null; kbSel = null;
+      tray = [newPiece(api), newPiece(api), newPiece(api)];
+      api.setStat('satir', 0);
+    },
+    onPointerDown: function (api) {
+      var L = layout(api), p = api.pointer;
+      drag = null;
+      if (p.y < L.trayY - L.cell * 0.2 || p.x < L.bx || p.x >= L.bx + L.bw) return;
+      var i = api.clamp(Math.floor((p.x - L.bx) / (L.bw / 3)), 0, 2);
+      if (tray[i]) { drag = { i: i }; kbSel = null; api.sfx.tick(); }
+    },
+    onPointerUp: function (api) {
+      if (!drag || !tray[drag.i]) { drag = null; return; }
+      var d = dragCell(api, layout(api)), i = drag.i;
+      drag = null;
+      if (fits(tray[i], d.gx, d.gy)) place(i, d.gx, d.gy, api);
+    },
+    onKey: function (key, api) {
+      if (key === '1' || key === '2' || key === '3') {
+        var i = +key - 1, p = tray[i];
+        if (p) { kbSel = { i: i, gx: Math.floor((N - p.w) / 2), gy: Math.floor((N - p.h) / 2) }; drag = null; api.sfx.tick(); }
+        return;
+      }
+      if (!kbSel || !tray[kbSel.i]) return;
+      var q = tray[kbSel.i];
+      if (key === 'ArrowLeft') kbSel.gx--; else if (key === 'ArrowRight') kbSel.gx++; else if (key === 'ArrowUp') kbSel.gy--; else if (key === 'ArrowDown') kbSel.gy++;
+      else if (key === 'space' || key === 'Enter') { if (fits(q, kbSel.gx, kbSel.gy)) place(kbSel.i, kbSel.gx, kbSel.gy, api); else api.sfx.wrong(); return; }
+      else return;
+      kbSel.gx = api.clamp(kbSel.gx, 0, N - q.w); kbSel.gy = api.clamp(kbSel.gy, 0, N - q.h);
+    },
+
+    update: function (dt, api) {
+      for (var i = fx.length - 1; i >= 0; i--) { fx[i].t -= dt; if (fx[i].t <= 0) fx.splice(i, 1); }
+      if (drag && !api.pointer.down) drag = null;
+    },
+
+    draw: function (api) {
+      var g = api.ctx, L = layout(api), cell = L.cell, i, x, y, p;
+      g.fillStyle = C.void; g.fillRect(0, 0, api.width, api.height);
+      for (i = 0; i < N * N; i++) {
+        x = L.bx + (i % N) * cell; y = L.by + Math.floor(i / N) * cell;
+        g.fillStyle = board[i] || C.wall; g.fillRect(x + 1, y + 1, cell - 2, cell - 2);
+        if (!board[i]) { g.strokeStyle = C.line; g.lineWidth = 1; g.strokeRect(x + 1.5, y + 1.5, cell - 3, cell - 3); }
+      }
+      for (i = 0; i < fx.length; i++) {                      // cleared cells fade out
+        g.globalAlpha = Math.max(0, fx[i].t / 0.35); g.fillStyle = C.ink;
+        g.fillRect(L.bx + (fx[i].i % N) * cell + 1, L.by + Math.floor(fx[i].i / N) * cell + 1, cell - 2, cell - 2);
+      }
+      g.globalAlpha = 1;
+      g.strokeStyle = C.neon; g.lineWidth = 2; g.strokeRect(L.bx - 2, L.by - 2, L.bw + 4, L.bw + 4);
+      // tray
+      g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '600 13px Barlow, sans-serif';
+      for (i = 0; i < 3; i++) {
+        var sx = L.bx + L.bw * (i + 0.5) / 3, sy = L.trayY + L.trayH / 2;
+        g.strokeStyle = C.line; g.lineWidth = 1; g.strokeRect(L.bx + L.bw * i / 3 + 3, L.trayY, L.bw / 3 - 6, L.trayH);
+        g.fillStyle = C.dim; g.fillText(String(i + 1), L.bx + L.bw * i / 3 + 14, L.trayY + 12);
+        p = tray[i]; if (!p) continue;
+        g.globalAlpha = (drag && drag.i === i) || (kbSel && kbSel.i === i) ? 0.25 : 1;
+        drawPiece(g, p, sx - p.w * L.tc / 2, sy - p.h * L.tc / 2, L.tc);
+        g.globalAlpha = 1;
+      }
+      if (kbSel && tray[kbSel.i]) {
+        p = tray[kbSel.i]; var ok = fits(p, kbSel.gx, kbSel.gy);
+        g.globalAlpha = 0.8; drawPiece(g, p, L.bx + kbSel.gx * cell, L.by + kbSel.gy * cell, cell, ok ? null : C.danger); g.globalAlpha = 1;
+        g.strokeStyle = ok ? C.ink : C.danger; g.lineWidth = 2;
+        for (i = 0; i < p.cells.length; i++) g.strokeRect(L.bx + (kbSel.gx + p.cells[i][0]) * cell + 2, L.by + (kbSel.gy + p.cells[i][1]) * cell + 2, cell - 4, cell - 4);
+      }
+      if (drag && tray[drag.i]) {
+        p = tray[drag.i]; var d = dragCell(api, L);
+        if (fits(p, d.gx, d.gy)) { g.globalAlpha = 0.4; drawPiece(g, p, L.bx + d.gx * cell, L.by + d.gy * cell, cell, C.ink); g.globalAlpha = 1; }
+        drawPiece(g, p, d.px, d.py, cell);
+      }
+    }
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 250" role="img" aria-label="Zikzak çizen mor yolda kayan turuncu küp ve altın elmaslar">
+<rect width="400" height="250" fill="#0b0a1f"/>
+<g fill="#8f6bff"><path d="M60 210l30-18 30 18-30 18zM90 192l30-18 30 18-30 18zM120 174l30-18 30 18-30 18zM150 156l30-18 30 18-30 18zM120 138l30-18 30 18-30 18zM90 120l30-18 30 18-30 18zM120 102l30-18 30 18-30 18zM150 84l30-18 30 18-30 18zM180 66l30-18 30 18-30 18zM210 48l30-18 30 18-30 18zM180 30l30-18 30 18-30 18z"/></g>
+<g stroke="#0b0a1f" stroke-width="2" fill="none"><path d="M90 192l30 18M120 174l30 18M150 156l30 18M150 156l-30-18M120 138l-30-18M120 102l30 18M150 84l30 18M180 66l30 18M210 48l30 18M210 48l-30-18"/></g>
+<path d="M120 108l8 10-8 10-8-10z" fill="#ffe066"/><path d="M240 36l8 10-8 10-8-10z" fill="#ffe066"/>
+<path d="M150 150l16 9v18l-16 9-16-9v-18z" fill="#ffb238"/><path d="M150 168v18l16-9v-18z" fill="#ff6a3d"/><path d="M134 159l16-9 16 9-16 9z" fill="#ffe066"/>
+<g fill="#2d2a6b"><path d="M290 190l30-18 30 18-30 18z"/><path d="M40 90l20-12 20 12-20 12z"/></g>
+</svg>

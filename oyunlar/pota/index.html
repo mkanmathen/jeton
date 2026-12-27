@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pota · Jeton</title>
+<meta name="description" content="Topu geri çek, nişan al, potaya bırak. Pota her atışta yer değiştirir. Tarayıcıda oynanan ücretsiz atış oyunu.">
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../ortak/jeton.css">
+</head>
+<body>
+<script src="../../ortak/jeton.js"></script>
+<script>
+(function () {
+  'use strict';
+  var C = Jeton.colors, FW = 360, FH = 560, S = 1, OX = 0, OY = 0;
+  var BX = 64, BY = 450, BR = 11, RIM = 27, G = 900, FLOOR = FH - 14, PMIN = 300, PMAX = 860;
+  var ball = { x: BX, y: BY, vx: 0, vy: 0 }, hoop = { x: 250, y: 250, baseY: 250, ph: 0 };
+  var flying = false, done = false, touched = false, flyT = 0, waitT = 0, clock = 12, clockMax = 12;
+  var made = 0, missed = 0, ang = 1.05, pow = 600, dragging = false, dsx = 0, dsy = 0, pop = { text: '', t: 0, x: 0, y: 0 };
+
+  function fit(api) {
+    S = Math.max(0.1, Math.min((api.width - 16) / FW, (api.height - 108) / FH));
+    OX = (api.width - FW * S) / 2; OY = 96 + (api.height - 108 - FH * S) / 2;
+  }
+  function newShot(api) {
+    ball.x = BX; ball.y = BY; ball.vx = 0; ball.vy = 0;
+    flying = false; done = false; touched = false; dragging = false; flyT = 0; waitT = 0;
+    hoop.x = api.rnd(190, 290); hoop.baseY = api.rnd(170, 330); hoop.y = hoop.baseY; hoop.ph = 0;
+    clockMax = Math.max(5, 12 - 0.4 * made); clock = clockMax;
+  }
+  function shoot(api) {
+    if (flying || done) return;
+    ball.vx = Math.cos(ang) * pow; ball.vy = -Math.sin(ang) * pow;
+    flying = true; touched = false; flyT = 0; dragging = false; api.sfx.shoot();
+  }
+  function miss(api, why) {
+    missed++; api.setStat('kacan', missed + '/3');
+    if (missed >= 3) { api.gameOver({ title: 'Üç ıska!', text: made + ' basket attın.' }); return; }
+    api.sfx.wrong(); done = true; waitT = 0.6;
+    pop.text = why; pop.t = 1; pop.x = FW / 2; pop.y = FH / 2;
+  }
+  // ball against a fixed point (rim end, edge of the board): push out and reflect, losing some speed
+  function hitPoint(x, y, rad, api) {
+    var dx = ball.x - x, dy = ball.y - y, d = Math.sqrt(dx * dx + dy * dy);
+    if (d >= rad) return;
+    if (d < 0.001) { dx = -1; dy = 0; d = 1; }
+    var nx = dx / d, ny = dy / d, vn = ball.vx * nx + ball.vy * ny;
+    ball.x = x + nx * rad; ball.y = y + ny * rad;
+    if (vn < 0) { ball.vx -= 1.6 * vn * nx; ball.vy -= 1.6 * vn * ny; if (vn < -60) api.sfx.bounce(); }
+    touched = true;
+  }
+  function dragAim(api) {                      // pull back like a sling: the throw goes opposite to the drag
+    var dx = dsx - (api.pointer.x - OX) / S, dy = dsy - (api.pointer.y - OY) / S, l = Math.sqrt(dx * dx + dy * dy);
+    if (l > 8) { pow = api.clamp(l * 4.5, PMIN, PMAX); ang = api.clamp(Math.atan2(-dy, dx), 0.25, 1.5); }
+    return l;
+  }
+
+  Jeton.game({
+    id: 'pota',
+    title: 'Pota',
+    description: 'Topu geri çek, nişan al ve bırak. Çembere değmeden giren top iki sayı. Üç ıskada oyun biter.',
+    controls: ['<b>Basılı tutup geri çek</b>, bırakınca top fırlar', '<b>Sol / sağ</b> açıyı, <b>yukarı / aşağı</b> gücü ayarlar, <b>Boşluk</b> atar', 'Süre dolmadan at'],
+    stats: [{ id: 'kacan', label: 'Kaçan' }],
+    music: { preset: 1, bpm: 104 },
+
+    reset: function (api) {
+      fit(api);
+      made = 0; missed = 0; ang = 1.05; pow = 600; pop.t = 0;
+      newShot(api);
+      api.setStat('kacan', '0/3');
+    },
+    onKey: function (key, api) { if (key === 'space' || key === 'Enter') shoot(api); },
+    onPointerDown: function (api) {
+      if (flying || done) return;
+      dragging = true; dsx = (api.pointer.x - OX) / S; dsy = (api.pointer.y - OY) / S;
+    },
+    onPointerMove: function (api) { if (dragging) dragAim(api); },
+    onPointerUp: function (api) { if (dragging) { var l = dragAim(api); dragging = false; if (l > 14) shoot(api); } },
+
+    update: function (dt, api) {
+      fit(api);
+      api.intensity = Math.min(1, made / 15);
+      if (pop.t > 0) pop.t -= dt;
+      // the hoop starts to slide up and down after a few baskets
+      var amp = made < 4 ? 0 : Math.min(60, 10 * (made - 3));
+      hoop.ph += dt * (1.2 + 0.05 * Math.min(made, 30));
+      hoop.y = hoop.baseY + amp * Math.sin(hoop.ph);
+
+      if (!flying && !done) {
+        ang = api.clamp(ang - api.axisX() * 0.9 * dt, 0.25, 1.5);
+        pow = api.clamp(pow + api.axisY() * 320 * dt, PMIN, PMAX);
+        clock -= dt;
+        if (clock <= 0) miss(api, 'Süre doldu');
+        return;
+      }
+      if (done) {                                // let the ball drop for a moment, then set up the next throw
+        ball.vy += G * dt; ball.x += ball.vx * dt; ball.y += ball.vy * dt;
+        if (ball.y > FLOOR - BR) { ball.y = FLOOR - BR; ball.vy = -Math.abs(ball.vy) * 0.45; ball.vx *= 0.7; }
+        waitT -= dt; if (waitT <= 0) newShot(api);
+        return;
+      }
+      flyT += dt;
+      var v = Math.sqrt(ball.vx * ball.vx + ball.vy * ball.vy), n = api.clamp(Math.ceil(v * dt / 4), 1, 16), h = dt / n;
+      var bx = hoop.x + RIM + 6, k, before, after, pts;
+      for (k = 0; k < n; k++) {
+        before = ball.y - hoop.y;
+        ball.vy += G * h; ball.x += ball.vx * h; ball.y += ball.vy * h;
+        if (ball.x < BR) { ball.x = BR; ball.vx = Math.abs(ball.vx) * 0.7; }
+        if (ball.x > FW - BR) { ball.x = FW - BR; ball.vx = -Math.abs(ball.vx) * 0.7; }
+        hitPoint(bx, api.clamp(ball.y, hoop.y - 56, hoop.y + 6), BR + 2, api);      // backboard
+        hitPoint(hoop.x - RIM, hoop.y, BR + 3, api);
+        hitPoint(hoop.x + RIM, hoop.y, BR + 3, api);
+        after = ball.y - hoop.y;
+        if (before < 0 && after >= 0 && ball.vy > 0 && Math.abs(ball.x - hoop.x) < RIM - 4) {   // down through the ring
+          pts = touched ? 1 : 2; made++; api.addScore(pts);
+          if (pts === 2) api.sfx.win(); else api.sfx.pick();
+          pop.text = pts === 2 ? '+2 temiz!' : '+1'; pop.t = 1; pop.x = hoop.x; pop.y = hoop.y - 70;
+          done = true; waitT = 0.7; ball.vx *= 0.3; return;
+        }
+        if (ball.y > FLOOR - BR) { ball.y = FLOOR - BR; miss(api, 'Iska'); return; }
+      }
+      if (flyT > 7) miss(api, 'Iska');
+    },
+
+    draw: function (api) {
+      fit(api);
+      var g = api.ctx, i, t, x, y, bx = hoop.x + RIM + 6, f;
+      g.fillStyle = C.void; g.fillRect(0, 0, api.width, api.height);
+      g.save(); g.translate(OX, OY); g.scale(S, S);
+      g.strokeStyle = C.line; g.lineWidth = 2; g.strokeRect(0, 0, FW, FH);
+      g.strokeStyle = C.neon; g.beginPath(); g.moveTo(0, FLOOR); g.lineTo(FW, FLOOR); g.stroke();
+
+      g.strokeStyle = C.dim; g.lineWidth = 1.5; g.beginPath();                 // net
+      for (i = 0; i <= 4; i++) { g.moveTo(hoop.x - RIM + i * RIM / 2, hoop.y); g.lineTo(hoop.x - 15 + i * 7.5, hoop.y + 30); }
+      g.stroke();
+      g.strokeStyle = C.ink; g.lineWidth = 4; g.beginPath(); g.moveTo(bx, hoop.y - 56); g.lineTo(bx, hoop.y + 6); g.stroke();
+      g.strokeStyle = C.neon; g.shadowColor = C.neon; g.shadowBlur = 10; g.lineWidth = 4;
+      g.beginPath(); g.moveTo(hoop.x - RIM, hoop.y); g.lineTo(hoop.x + RIM + 6, hoop.y); g.stroke();
+      g.shadowBlur = 0;
+
+      if (!flying && !done && api.state !== 'over') {
+        g.fillStyle = C.ink;                                                   // dotted preview of the first part of the flight
+        for (i = 1; i <= 10; i++) {
+          t = i * 0.065; x = BX + Math.cos(ang) * pow * t; y = BY - Math.sin(ang) * pow * t + G * t * t / 2;
+          if (x > FW || y > FLOOR) break;
+          g.globalAlpha = 1 - i * 0.07; g.beginPath(); g.arc(x, y, 2.5, 0, 6.283); g.fill();
+        }
+        g.globalAlpha = 1;
+        if (dragging) {                                                        // the pulled-back band
+          f = (pow - PMIN) / (PMAX - PMIN) * 46 + 16;
+          g.strokeStyle = C.orange; g.lineWidth = 3; g.beginPath(); g.moveTo(BX, BY); g.lineTo(BX - Math.cos(ang) * f, BY + Math.sin(ang) * f); g.stroke();
+        }
+        f = api.clamp(clock / clockMax, 0, 1);                                 // shot clock
+        g.fillStyle = C.line; g.fillRect(20, FH - 8, FW - 40, 4);
+        g.fillStyle = clock < 3 ? C.danger : C.neon; g.fillRect(20, FH - 8, (FW - 40) * f, 4);
+      }
+      g.fillStyle = api.state === 'over' ? C.danger : C.coin; g.shadowColor = C.coin; g.shadowBlur = 8;
+      g.beginPath(); g.arc(ball.x, ball.y, BR, 0, 6.283); g.fill(); g.shadowBlur = 0;
+      g.strokeStyle = C.orange; g.lineWidth = 1.5; g.beginPath(); g.moveTo(ball.x - BR, ball.y); g.lineTo(ball.x + BR, ball.y); g.stroke();
+
+      if (pop.t > 0) {
+        g.globalAlpha = Math.min(1, pop.t * 2); g.fillStyle = pop.text.charAt(0) === '+' ? C.gold : C.danger;
+        g.font = 'italic 700 26px "Barlow Condensed", sans-serif'; g.textAlign = 'center';
+        g.fillText(pop.text, api.clamp(pop.x, 60, FW - 60), pop.y - (1 - pop.t) * 20); g.globalAlpha = 1;
+      }
+      g.restore();
+    }
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 250" role="img" aria-label="Kayalar ve kırmızı mayınlar arasında dalan turuncu denizaltı ve hava kabarcıkları">
+<rect width="400" height="250" fill="#0b0a1f"/>
+<rect x="50" width="300" height="250" fill="#4fd8ff" opacity=".08"/>
+<path d="M0 0h50v250H0zM350 0h50v250h-50z" fill="#1a1750"/>
+<g fill="#1a1750" stroke="#ff3d7f" stroke-width="2.5" stroke-linejoin="round"><path d="M50 20l100 34v10L50 100z"/><path d="M350 140l-120 40v10l120 40z"/></g>
+<g stroke="#ff3d7f" stroke-width="4" stroke-linecap="round"><path d="M280 44v40M260 64h40M266 50l28 28M294 50l-28 28"/><path d="M110 180v40M90 200h40M96 186l28 28M124 186l-28 28"/></g>
+<circle cx="280" cy="64" r="13" fill="#ff3d7f"/><circle cx="110" cy="200" r="13" fill="#ff3d7f"/>
+<g fill="none" stroke="#ffe066" stroke-width="3"><circle cx="150" cy="140" r="11"/><circle cx="235" cy="225" r="8"/><circle cx="320" cy="110" r="7"/></g>
+<path d="M172 96h8v20h-8zM200 84h13v12h-13z" fill="#ff6a3d"/>
+<ellipse cx="206" cy="106" rx="27" ry="14" fill="#ffb238"/>
+<circle cx="218" cy="104" r="6" fill="#4fd8ff"/>
+</svg>

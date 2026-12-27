@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tünel dönüşü · Jeton</title>
+<meta name="description" content="Sekiz kenarlı tünelin duvarında koş, tüneli döndürerek boşluklardan ve bloklardan kaç. Tarayıcıda oynanan ücretsiz 3D oyun.">
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../ortak/jeton.css">
+</head>
+<body>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="../../ortak/jeton.js"></script>
+<script>
+(function () {
+  'use strict';
+  var C = Jeton.colors, SIDES = 8, A = 4, L = 6, ROWS = 20, STEP = Math.PI / 4, PW = 2 * A * Math.tan(STEP / 2);
+  var view, tunnel, ball, rows = [], panelGeo, blockGeo, mats = [], blockMat;
+  var rot, speed, dist, safe, safeHold, old, oldRows, fell, fallY, lastAspect = 0;
+
+  // A row is one ring of eight panels. Each panel sits in a holder whose local +y points to the tunnel axis.
+  function makeRow(i) {
+    var g = new THREE.Group(), panels = [], blocks = [];
+    for (var k = 0; k < SIDES; k++) {
+      var th = -Math.PI / 2 + k * STEP, holder = new THREE.Group();
+      holder.position.set(A * Math.cos(th), A * Math.sin(th), 0); holder.rotation.z = th + Math.PI / 2;
+      var panel = new THREE.Mesh(panelGeo, mats[(k + i) % 2]); panel.position.y = -0.1;
+      var block = new THREE.Mesh(blockGeo, blockMat); block.position.y = 0.6;
+      holder.add(panel); holder.add(block); g.add(holder); panels.push(panel); blocks.push(block);
+    }
+    tunnel.add(g);
+    return { group: g, panels: panels, blocks: blocks, type: [0, 0, 0, 0, 0, 0, 0, 0], z: 0 };
+  }
+  // type: 0 floor, 1 hole, 2 floor with a red block. One "safe" panel wanders along the tunnel one step
+  // at a time; for two rows after it moves, the old panel stays solid too, so there is always a way and time to take it.
+  function fillRow(row, api, plain) {
+    var I = api.intensity, keep = -1;
+    if (!plain) {
+      if (safeHold <= 0) { old = safe; oldRows = 2; safe = (safe + (Math.random() < 0.5 ? 1 : SIDES - 1)) % SIDES; safeHold = 3 + Math.floor(api.rnd(0, 3)); }
+      else safeHold--;
+      if (oldRows > 0) { keep = old; oldRows--; }
+    }
+    for (var k = 0; k < SIDES; k++) {
+      var t = 0, q = Math.random();
+      if (!plain && k !== safe && k !== keep) { if (q < 0.14 + 0.36 * I) t = 1; else if (q < 0.22 + 0.5 * I) t = 2; }
+      row.type[k] = t; row.panels[k].visible = t !== 1; row.blocks[k].visible = t === 2;
+    }
+  }
+  function wrap(n) { return ((n % SIDES) + SIDES) % SIDES; }
+
+  Jeton.game({
+    id: 'tunel-donusu',
+    mode: '3d',
+    title: 'Tünel dönüşü',
+    description: 'Sekiz kenarlı tünelin duvarında koş. Tüneli döndür; boşluklara basma, kırmızı bloklara çarpma.',
+    controls: ['<b>Sol / sağ ok</b> ya da <b>A / D</b> tüneli döndürür', '<b>Dokunmatikte</b> ekranın sol ya da sağ yarısına basılı tut'],
+    music: { preset: 0, bpm: 124 },
+
+    init: function (api) {
+      view = Jeton.three(api, { fov: 75, fogNear: 30, fogFar: 104 });
+      view.camera.position.set(0, -A + 2.4, 6.5); view.camera.lookAt(0, -A + 1.2, -10);
+      panelGeo = new THREE.BoxGeometry(PW - 0.1, 0.2, L - 0.12);
+      blockGeo = new THREE.BoxGeometry(PW * 0.7, 1.2, 1.2);
+      mats[0] = new THREE.MeshStandardMaterial({ color: C.violet, emissive: C.violet, emissiveIntensity: 0.25, roughness: 0.7 });
+      mats[1] = new THREE.MeshStandardMaterial({ color: C.line, emissive: C.line, emissiveIntensity: 0.6, roughness: 0.7 });
+      blockMat = new THREE.MeshStandardMaterial({ color: C.danger, emissive: C.danger, emissiveIntensity: 0.5, roughness: 0.5 });
+      tunnel = new THREE.Group(); view.scene.add(tunnel);
+      for (var i = 0; i < ROWS; i++) rows.push(makeRow(i));
+      ball = new THREE.Mesh(new THREE.IcosahedronGeometry(0.4, 1), new THREE.MeshStandardMaterial({ color: C.coin, emissive: C.coin, emissiveIntensity: 0.35, flatShading: true }));
+      view.scene.add(ball);
+    },
+
+    reset: function (api) {
+      rot = 0; speed = 14; dist = 0; safe = 0; safeHold = 2; old = 0; oldRows = 0; fell = false; fallY = 0;
+      for (var i = 0; i < ROWS; i++) {            // the first six rows are whole
+        rows[i].z = L - i * L; rows[i].group.position.z = rows[i].z;
+        fillRow(rows[i], api, i < 6);
+      }
+      tunnel.rotation.z = 0;
+    },
+
+    update: function (dt, api) {
+      api.intensity = Math.min(1, api.time / 90);
+      speed = 14 + 14 * api.intensity;
+      var step = speed * dt, d = api.axisX();
+      if (!d && api.pointer.down) d = api.pointer.x < api.width / 2 ? -1 : 1;
+      rot -= d * (3.2 + api.intensity) * dt;       // "right" turns the floor to the left under the ball
+      dist += step;
+
+      // which panel is under the ball: f counts panels, frac is how far the ball is from that panel's middle
+      var f = -rot / STEP, kf = Math.round(f), frac = f - kf, k = wrap(kf), side = wrap(kf + (frac > 0 ? 1 : -1));
+      for (var i = 0; i < ROWS; i++) {
+        var r = rows[i]; r.z += step;
+        if (r.z > L * 1.5 + 2) { r.z -= ROWS * L; fillRow(r, api, false); }
+        r.group.position.z = r.z;
+        if (Math.abs(r.z) < 1 && r.type[k] === 2) { api.gameOver({ title: 'Çarptın!', text: 'Kırmızı blokların yanından dön.' }); return; }
+        if (Math.abs(r.z) < L / 2 - 0.3 && r.type[k] === 1 && (Math.abs(frac) < 0.38 || r.type[side] === 1)) {
+          fell = true; api.gameOver({ title: 'Düştün!', text: 'Boşluklara basmadan dön.' }); return;
+        }
+      }
+      ball.rotation.x -= step / 0.4;
+      api.setScore(dist / 3);
+    },
+
+    draw: function (api) {
+      var a = api.width / api.height;
+      if (a !== lastAspect) { lastAspect = a; view.camera.fov = a < 1 ? 92 : 75; view.camera.updateProjectionMatrix(); }
+      tunnel.rotation.z = rot;
+      var f = -rot / STEP, phi = (f - Math.round(f)) * STEP;   // the floor is lower near a corner of the octagon
+      if (fell && fallY > -12) fallY -= 0.25;
+      ball.position.set(0, -A / Math.cos(phi) + 0.4 + fallY, 0);
+      view.render();
+    }
+  });
+})();
+</script>
+</body>
+</html>

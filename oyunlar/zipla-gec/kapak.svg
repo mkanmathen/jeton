@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 250" role="img" aria-label="Dikenlerin üzerinden zıplayıp altın toplayan turuncu kare">
+<rect width="400" height="250" fill="#0b0a1f"/>
+<g stroke="#2d2a6b"><path d="M70 0v190M140 0v190M210 0v190M280 0v190M350 0v190"/></g>
+<rect y="190" width="400" height="60" fill="#1a1750"/>
+<path d="M0 190h400" stroke="#4fd8ff" stroke-width="3"/>
+<g fill="#ff3d7f"><path d="M150 190l16-34 16 34zM182 190l16-34 16 34z"/><rect x="300" y="110" width="24" height="80"/></g>
+<g fill="#ffe066"><circle cx="110" cy="120" r="8"/><circle cx="145" cy="88" r="8"/><circle cx="182" cy="76" r="8"/><circle cx="219" cy="88" r="8"/><circle cx="254" cy="120" r="8"/></g>
+<g transform="rotate(24 182 118)"><rect x="164" y="100" width="36" height="36" fill="#ffb238"/><rect x="186" y="106" width="8" height="8" fill="#0b0a1f"/></g>
+</svg>

@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Asteroit kuşağı · Jeton</title>
+<meta name="description" content="Dönen asteroitlerin arasından uç, altın kristalleri topla. Tarayıcıda oynanan ücretsiz 3D uzay oyunu.">
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../ortak/jeton.css">
+</head>
+<body>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="../../ortak/jeton.js"></script>
+<script>
+(function () {
+  'use strict';
+  var C = Jeton.colors, FAR = -170;
+  var view, ship, starGeo, rocks = [], pool = [], rockGeo, rockMat, gem;
+  var sx, sy, tx, ty, HX = 5, HY = 3.2, speed, spawnT, gemT, gemOn, picked, count;
+
+  function bounds(api) { HX = api.clamp(4.6 * api.width / api.height, 2.4, 7); HY = 3.2; }
+  function moveStars(d) {
+    var p = starGeo.attributes.position, a = p.array;
+    for (var i = 2; i < a.length; i += 3) { a[i] += d; if (a[i] > 12) a[i] -= 190; }
+    p.needsUpdate = true;
+  }
+  function addRock(api, z) {
+    var r = pool.pop() || { mesh: new THREE.Mesh(rockGeo, rockMat) };
+    count++;
+    r.r = api.rnd(0.8, 1.5 + 0.8 * api.intensity);
+    if (count % 3 === 0) {          // every third rock heads for where the ship is now: no safe corner
+      r.x = sx + api.rnd(-1, 1); r.y = sy + api.rnd(-1, 1); r.vx = 0; r.vy = 0;
+    } else {
+      r.x = api.rnd(-HX - 3, HX + 3); r.y = api.rnd(-HY - 2, HY + 2);
+      r.vx = api.rnd(-0.8, 0.8); r.vy = api.rnd(-0.5, 0.5);
+    }
+    r.z = z; r.sx = api.rnd(-1.5, 1.5); r.sy = api.rnd(-1.5, 1.5);
+    r.mesh.scale.setScalar(r.r); r.mesh.position.set(r.x, r.y, r.z);
+    view.scene.add(r.mesh); rocks.push(r);
+  }
+  function aim(api) {
+    var p = api.pointer;
+    tx = api.clamp((p.x / api.width * 2 - 1) * HX * 1.2, -HX, HX);
+    ty = api.clamp(-(p.y / api.height * 2 - 1) * HY * 1.2, -HY, HY);
+  }
+
+  Jeton.game({
+    id: 'asteroit-kusagi',
+    mode: '3d',
+    title: 'Asteroit kuşağı',
+    description: 'Dönen asteroitlerin arasından uç. Tek çarpışma oyunu bitirir; altın kristaller ek puan verir.',
+    controls: ['<b>Fare ya da parmak</b> gemiyi yönlendirir', '<b>Ok tuşları / WASD</b> klavyeyle oynamak için'],
+    stats: [{ id: 'kristal', label: 'Kristal' }],
+    music: { preset: 3, bpm: 118 },
+
+    init: function (api) {
+      view = Jeton.three(api, { fov: 60, fogNear: 80, fogFar: 180 });
+      var n = 170, pos = new Float32Array(n * 3);
+      for (var i = 0; i < n; i++) { pos[i * 3] = api.rnd(-55, 55); pos[i * 3 + 1] = api.rnd(-32, 32); pos[i * 3 + 2] = api.rnd(-178, 12); }
+      starGeo = new THREE.BufferGeometry(); starGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      var stars = new THREE.Points(starGeo, new THREE.PointsMaterial({ color: C.dim, size: 0.3 }));
+      stars.frustumCulled = false; view.scene.add(stars);
+
+      ship = new THREE.Group();
+      var bodyGeo = new THREE.ConeGeometry(0.32, 1.2, 6); bodyGeo.rotateX(-Math.PI / 2);   // nose towards -z
+      ship.add(new THREE.Mesh(bodyGeo, new THREE.MeshStandardMaterial({ color: C.coin, emissive: C.coin, emissiveIntensity: 0.3, flatShading: true })));
+      var wing = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.07, 0.4), new THREE.MeshStandardMaterial({ color: C.neon, emissive: C.neon, emissiveIntensity: 0.3 }));
+      wing.position.z = 0.35; ship.add(wing);
+      view.scene.add(ship);
+
+      rockGeo = new THREE.IcosahedronGeometry(1, 0);
+      rockMat = new THREE.MeshStandardMaterial({ color: C.danger, emissive: C.danger, emissiveIntensity: 0.25, flatShading: true, roughness: 0.8 });
+      gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.6), new THREE.MeshStandardMaterial({ color: C.gold, emissive: C.gold, emissiveIntensity: 0.9, flatShading: true }));
+      gem.visible = false; view.scene.add(gem);
+    },
+
+    reset: function (api) {
+      rocks.forEach(function (r) { view.scene.remove(r.mesh); pool.push(r); });
+      rocks.length = 0;
+      bounds(api);
+      sx = 0; sy = 0; tx = 0; ty = 0; speed = 30; spawnT = 0.3; gemT = 3; gemOn = false; picked = 0; count = 1;
+      gem.visible = false; api.setStat('kristal', 0);
+      for (var z = -75; z > FAR; z -= 18) addRock(api, z);   // a thin field is already ahead
+    },
+    onPointerMove: function (api) { aim(api); },
+    onPointerDown: function (api) { aim(api); },
+    idle: function (dt) { moveStars(6 * dt); },
+
+    update: function (dt, api) {
+      bounds(api);
+      api.intensity = Math.min(1, api.time / 100);
+      speed = 30 + 32 * api.intensity;
+      var step = speed * dt, ax = api.axisX(), ay = api.axisY();
+      if (ax || ay) { tx = api.clamp(tx + ax * 11 * dt, -HX, HX); ty = api.clamp(ty + ay * 11 * dt, -HY, HY); }
+      var f = Math.min(1, 8 * dt); sx += (tx - sx) * f; sy += (ty - sy) * f;
+      moveStars(step * 0.6);
+
+      // spawn rate follows the size of the flying area, so narrow screens are not denser
+      spawnT -= dt;
+      if (spawnT <= 0) {
+        var area = (2 * HX + 6) * (2 * HY + 4);
+        spawnT = Math.min(0.6, (0.42 - 0.3 * api.intensity - Math.min(0.06, Math.max(0, api.time - 100) * 0.0005)) * 200 / area);
+        addRock(api, FAR);
+      }
+      for (var i = rocks.length - 1; i >= 0; i--) {
+        var r = rocks[i]; r.z += step; r.x += r.vx * dt; r.y += r.vy * dt;
+        r.mesh.position.set(r.x, r.y, r.z); r.mesh.rotation.x += r.sx * dt; r.mesh.rotation.y += r.sy * dt;
+        var dx = r.x - sx, dy = r.y - sy, hit = r.r * 0.8 + 0.3;
+        if (Math.abs(r.z) < r.r * 0.8 + 0.5 && dx * dx + dy * dy < hit * hit) {
+          api.gameOver({ title: 'Çarptın!', text: picked + ' kristal topladın.' }); return;
+        }
+        if (r.z > 14) { view.scene.remove(r.mesh); pool.push(r); rocks.splice(i, 1); }
+      }
+
+      if (gemOn) {
+        gem.position.z += step; gem.rotation.y += 3 * dt;
+        var gx = gem.position.x - sx, gy = gem.position.y - sy;
+        if (Math.abs(gem.position.z) < 1.6 && gx * gx + gy * gy < 2.2) { picked++; api.setStat('kristal', picked); api.sfx.pick(); gemOn = false; }
+        else if (gem.position.z > 12) gemOn = false;
+        if (!gemOn) { gem.visible = false; gemT = api.rnd(3, 6); }
+      } else {
+        gemT -= dt;
+        if (gemT <= 0) { gemOn = true; gem.visible = true; gem.position.set(api.rnd(-HX, HX) * 0.9, api.rnd(-HY, HY) * 0.9, FAR); }
+      }
+      api.setScore(api.time * 5 + picked * 25);
+    },
+
+    draw: function (api) {
+      ship.position.set(sx, sy, 0);
+      ship.rotation.z = api.clamp((sx - tx) * 0.3, -0.7, 0.7);
+      ship.rotation.x = api.clamp((ty - sy) * 0.2, -0.4, 0.4);
+      var cx = sx * 0.6, cy = sy * 0.6 + 1;
+      view.camera.position.set(cx, cy, 9); view.camera.lookAt(cx, cy - 1, -40);
+      view.render();
+    }
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sektir · Jeton</title>
+<meta name="description" content="Topa dokun, havada tut. Top gittikçe ağırlaşır, sonra ikincisi gelir. Tarayıcıda oynanan ücretsiz refleks oyunu.">
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../ortak/jeton.css">
+</head>
+<body>
+<script src="../../ortak/jeton.js"></script>
+<script>
+(function () {
+  'use strict';
+  var C = Jeton.colors, FW = 360, FH = 560, S = 1, OX = 0, OY = 0;
+  var R = 22, REACH = R + 30, PADY = FH - 36, PADW = 84, FLOOR = FH - 6, SECOND_AT = 15;
+  var balls = [], grav = 520, padX = FW / 2, usePad = false, second = false;
+
+  function fit(api) {
+    S = Math.max(0.1, Math.min((api.width - 16) / FW, (api.height - 108) / FH));
+    OX = (api.width - FW * S) / 2; OY = 96 + (api.height - 108 - FH * S) / 2;
+  }
+  // a ball can be kicked again only once it has lost most of its upward speed
+  function ready(b) { return b.hold > 0 || b.vy > -120; }
+  function kick(b, push, api) {
+    b.hold = 0;
+    b.vy = -(520 + 0.15 * (grav - 520));
+    b.vx = api.clamp(push * 7 + api.rnd(-30, 30), -300, 300);
+    b.pulse = 1;
+    api.addScore(1); api.sfx.jump();
+  }
+
+  Jeton.game({
+    id: 'sektir',
+    title: 'Sektir',
+    description: 'Topa dokunup havada tut. Dokunduğun yerin tersine gider. Yere değerse oyun biter.',
+    controls: ['<b>Topa tıkla ya da dokun</b>: yukarı ve dokunduğun yerin tersine sıçrar', '<b>Ok tuşları / A D</b> alttaki raketi çıkarır ve taşır', 'Top <b>halkası parlakken</b> vurulabilir'],
+    music: { preset: 0, bpm: 108 },
+
+    reset: function (api) {
+      fit(api);
+      grav = 520; padX = FW / 2; second = false;
+      balls = [{ x: FW / 2, y: 240, vx: 0, vy: 0, hold: 2.5, pulse: 0, col: C.coin }];
+    },
+    onPointerDown: function (api) {
+      var x = (api.pointer.x - OX) / S, y = (api.pointer.y - OY) / S, best = null, bd = REACH * REACH, i, b, d;
+      for (i = 0; i < balls.length; i++) {
+        b = balls[i]; d = (b.x - x) * (b.x - x) + (b.y - y) * (b.y - y);
+        if (d < bd && ready(b)) { bd = d; best = b; }
+      }
+      if (best) kick(best, best.x - x, api); else api.sfx.tick();
+    },
+
+    update: function (dt, api) {
+      fit(api);
+      var ax = api.axisX(), i, b;
+      api.intensity = Math.min(1, api.score / 45);
+      grav = Math.min(1300, 520 + 13 * api.score);              // the ball gets heavier with every kick
+      if (ax) { usePad = true; padX = api.clamp(padX + ax * 440 * dt, PADW / 2, FW - PADW / 2); }
+      if (!second && api.score >= SECOND_AT) {
+        second = true; api.sfx.pass();
+        balls.push({ x: api.rnd(70, FW - 70), y: 70, vx: 0, vy: 0, hold: 1.8, pulse: 0, col: C.orange });
+      }
+      for (i = 0; i < balls.length; i++) {
+        b = balls[i];
+        if (b.pulse > 0) b.pulse -= dt * 3;
+        if (b.hold > 0) { b.hold -= dt; continue; }               // hangs in the air for a moment before it drops
+        b.vy = api.clamp(b.vy + grav * dt, -900, 900);
+        b.x += b.vx * dt; b.y += b.vy * dt;
+        if (b.x < R) { b.x = R; b.vx = Math.abs(b.vx) * 0.85; api.sfx.bounce(); }
+        if (b.x > FW - R) { b.x = FW - R; b.vx = -Math.abs(b.vx) * 0.85; api.sfx.bounce(); }
+        if (b.y < R) { b.y = R; b.vy = Math.abs(b.vy) * 0.5; }
+        if (usePad && b.vy > 0 && b.y + R >= PADY && b.y + R <= PADY + 34 && Math.abs(b.x - padX) < PADW / 2 + R * 0.5) {
+          b.y = PADY - R; kick(b, (b.x - padX) * 0.6, api);
+        }
+        if (b.y + R >= FLOOR) {
+          b.y = FLOOR - R;
+          api.gameOver({ title: 'Yere düştü!', text: api.score + ' kez sektirdin.' }); return;
+        }
+      }
+    },
+
+    draw: function (api) {
+      fit(api);
+      var g = api.ctx, i, b;
+      g.fillStyle = C.void; g.fillRect(0, 0, api.width, api.height);
+      g.save(); g.translate(OX, OY); g.scale(S, S);
+      g.strokeStyle = C.line; g.lineWidth = 2;
+      g.beginPath(); g.moveTo(0, FLOOR); g.lineTo(0, 0); g.lineTo(FW, 0); g.lineTo(FW, FLOOR); g.stroke();
+      g.strokeStyle = C.danger; g.lineWidth = 3; g.shadowColor = C.danger; g.shadowBlur = 10;
+      g.beginPath(); g.moveTo(0, FLOOR); g.lineTo(FW, FLOOR); g.stroke(); g.shadowBlur = 0;
+      if (usePad) { g.fillStyle = C.neon; g.fillRect(padX - PADW / 2, PADY, PADW, 8); }
+      for (i = 0; i < balls.length; i++) {
+        b = balls[i];
+        if (b.hold > 0 && i > 0 && Math.floor(b.hold * 8) % 2) continue;       // the new ball blinks before it falls
+        g.fillStyle = api.state === 'over' ? C.danger : b.col;
+        g.shadowColor = b.col; g.shadowBlur = 10;
+        g.beginPath(); g.arc(b.x, b.y, R + Math.max(0, b.pulse) * 4, 0, 6.283); g.fill(); g.shadowBlur = 0;
+        g.strokeStyle = C.ink; g.lineWidth = 2; g.globalAlpha = ready(b) ? 0.9 : 0.15;
+        g.beginPath(); g.arc(b.x, b.y, R + 7, 0, 6.283); g.stroke(); g.globalAlpha = 1;
+      }
+      g.restore();
+    }
+  });
+})();
+</script>
+</body>
+</html>

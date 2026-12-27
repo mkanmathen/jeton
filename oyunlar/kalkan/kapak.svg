@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 250" role="img" aria-label="Parlak çekirdeğin çevresinde dönen neon kalkan yayı ve yaklaşan pembe mermiler">
+<rect width="400" height="250" fill="#0b0a1f"/>
+<g fill="none" stroke="#2d2a6b"><circle cx="200" cy="125" r="100"/><circle cx="200" cy="125" r="150"/></g>
+<circle cx="200" cy="125" r="62" fill="none" stroke="#1a1750" stroke-width="6"/>
+<path d="M231 71a62 62 0 0 1 31 54" fill="none" stroke="#4fd8ff" stroke-width="10" stroke-linecap="round"/>
+<g stroke="#ff3d7f" stroke-width="4" opacity=".5"><path d="M306 64l22-13M84 60l-22-12M110 214l-18 16M330 190l22 10"/></g>
+<g fill="#ff3d7f"><circle cx="306" cy="64" r="7"/><circle cx="84" cy="60" r="7"/><circle cx="110" cy="214" r="7"/><circle cx="330" cy="190" r="7"/></g>
+<circle cx="200" cy="125" r="24" fill="#ffb238"/><circle cx="200" cy="125" r="12" fill="#ff6a3d"/>
+</svg>

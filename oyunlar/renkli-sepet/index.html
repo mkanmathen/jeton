@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Renkli sepet · Jeton</title>
+<meta name="description" content="Düşen topları aynı renkteki sepetle yakala. Sepeti taşı, rengini değiştir. Tarayıcıda oynanan ücretsiz refleks oyunu.">
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../ortak/jeton.css">
+</head>
+<body>
+<script src="../../ortak/jeton.js"></script>
+<script>
+(function () {
+  'use strict';
+  var C = Jeton.colors, FW = 360, FH = 560, S = 1, OX = 0, OY = 0;
+  var COLS = [C.neon, C.coin, C.violet], BW = 76, BY = FH - 58, R = 11;
+  var bx = FW / 2, col = 0, balls = [], spawnT = 1, lives = 3, lastX = FW / 2, lastC = 0, downX = 0, downT = 0, caught = 0, glow = 0;
+
+  function fit(api) {
+    S = Math.max(0.1, Math.min((api.width - 16) / FW, (api.height - 108) / FH));
+    OX = (api.width - FW * S) / 2; OY = 96 + (api.height - 108 - FH * S) / 2;
+  }
+  function cycle(api) { col = (col + 1) % 3; api.sfx.tick(); }
+  function lose(api, text) {            // returns true when the round is over
+    lives--; api.setStat('can', lives);
+    if (lives <= 0) { api.gameOver({ title: 'Canın bitti!', text: text }); return true; }
+    api.sfx.wrong(); api.flash(); return false;
+  }
+
+  Jeton.game({
+    id: 'renkli-sepet',
+    title: 'Renkli sepet',
+    description: 'Topları aynı renkteki sepetle yakala. Yanlış renk ya da yere düşen top bir can götürür.',
+    controls: ['<b>Fare ya da parmak</b> sepeti taşır, <b>tıklama / dokunma</b> rengini değiştirir', '<b>Ok tuşları / A D</b> taşır, <b>Boşluk</b> renk değiştirir'],
+    stats: [{ id: 'can', label: 'Can' }],
+    music: { preset: 2, bpm: 104 },
+
+    reset: function (api) {
+      fit(api);
+      bx = FW / 2; col = 0; balls = []; spawnT = 0.8; lives = 3; lastX = FW / 2; lastC = 0; caught = 0; glow = 0;
+      api.setStat('can', lives);
+    },
+    onKey: function (key, api) { if (key === 'space' || key === 'ArrowUp' || key === 'w') cycle(api); },
+    onPointerMove: function (api) { bx = (api.pointer.x - OX) / S; },
+    onPointerDown: function (api) { bx = (api.pointer.x - OX) / S; downX = bx; downT = api.time; },
+    onPointerUp: function (api) {         // a short press without dragging is a tap: change colour
+      if (Math.abs((api.pointer.x - OX) / S - downX) < 12 && api.time - downT < 0.35) cycle(api);
+    },
+
+    update: function (dt, api) {
+      fit(api);
+      var k = Math.min(1, api.time / 100), i, b, c;
+      api.intensity = k;
+      if (glow > 0) glow -= dt * 4;
+      bx = api.clamp(bx + api.axisX() * 460 * dt, BW / 2, FW - BW / 2);
+
+      spawnT -= dt;
+      if (spawnT <= 0) {
+        spawnT = 1.5 - 0.95 * k;
+        // early on the colour often repeats and the next ball lands near the last one
+        c = Math.random() < 0.55 - 0.25 * k ? lastC : Math.floor(Math.random() * 3) % 3;
+        lastX = api.clamp(lastX + api.rnd(-1, 1) * (110 + 80 * k), 18, FW - 18); lastC = c;
+        balls.push({ x: lastX, y: -R, c: c, v: 130 + 200 * k });
+      }
+      for (i = balls.length - 1; i >= 0; i--) {
+        b = balls[i]; b.y += b.v * dt;
+        if (b.y + R >= BY && b.y - R <= BY + 14 && Math.abs(b.x - bx) < BW / 2 + 4) {
+          balls.splice(i, 1);
+          if (b.c === col) { caught++; glow = 1; api.addScore(1); api.sfx.pick(); }
+          else if (lose(api, 'Yanlış renkte yakaladın.')) return;
+        } else if (b.y > FH + R) {
+          balls.splice(i, 1);
+          if (lose(api, 'Top yere düştü.')) return;
+        }
+      }
+    },
+
+    draw: function (api) {
+      fit(api);
+      var g = api.ctx, i, b, cc = api.state === 'over' ? C.danger : COLS[col];
+      g.fillStyle = C.void; g.fillRect(0, 0, api.width, api.height);
+      g.save(); g.translate(OX, OY); g.scale(S, S);
+      g.strokeStyle = C.line; g.lineWidth = 2;
+      g.beginPath(); g.moveTo(0, 0); g.lineTo(0, FH); g.lineTo(FW, FH); g.lineTo(FW, 0); g.stroke();
+      for (i = 0; i < balls.length; i++) {
+        b = balls[i]; g.fillStyle = COLS[b.c]; g.shadowColor = COLS[b.c]; g.shadowBlur = 8;
+        g.beginPath(); g.arc(b.x, b.y, R, 0, 6.283); g.fill();
+      }
+      g.shadowColor = cc; g.shadowBlur = 8 + Math.max(0, glow) * 16; g.fillStyle = cc;       // basket
+      g.beginPath(); g.moveTo(bx - BW / 2, BY); g.lineTo(bx + BW / 2, BY); g.lineTo(bx + BW / 2 - 10, BY + 30); g.lineTo(bx - BW / 2 + 10, BY + 30); g.closePath(); g.fill();
+      g.shadowBlur = 0;
+      g.fillStyle = C.ink; g.fillRect(bx - BW / 2 - 3, BY - 3, BW + 6, 5);
+      for (i = 0; i < 3; i++) {             // colour order, the current one larger
+        g.fillStyle = COLS[i]; g.globalAlpha = i === col ? 1 : 0.45;
+        g.beginPath(); g.arc(bx + (i - 1) * 16, BY + 44, i === col ? 5 : 3, 0, 6.283); g.fill();
+      }
+      g.globalAlpha = 1;
+      g.restore();
+    }
+  });
+})();
+</script>
+</body>
+</html>

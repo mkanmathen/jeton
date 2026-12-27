@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Işık avı · Jeton</title>
+<meta name="description" content="Altın yanan ışıklara sönmeden dokun, kırmızılara dokunma. Tarayıcıda oynanan ücretsiz refleks oyunu.">
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../ortak/jeton.css">
+</head>
+<body>
+<script src="../../ortak/jeton.js"></script>
+<script>
+(function () {
+  'use strict';
+  var C = Jeton.colors, N = 4, OFF = 0, GOLD = 1, RED = 2;
+  // pads[i]: s = OFF/GOLD/RED, t = time left lit, dur = full lit time, fx = feedback ring timer
+  var pads, spawnT, lives, caught, cur, kbd;
+
+  function layout(api) {
+    var s = Math.max(160, Math.min(api.width - 24, api.height - 130, 520));
+    return { s: s, x: (api.width - s) / 2, y: 90 + (api.height - 90 - s) / 2, cell: s / N };
+  }
+  function lose(api, p) {
+    lives--; api.setStat('can', lives); p.s = OFF; p.fx = 0.35; p.fxc = C.danger;
+    if (lives <= 0) { api.gameOver({ title: 'Canın bitti!', text: caught + ' ışık yakaladın.' }); return; }
+    api.sfx.wrong(); api.flash();
+  }
+  function hit(api, i) {
+    var p = pads[i];
+    if (p.s === GOLD) {
+      api.addScore(5 + Math.round(10 * p.t / p.dur));       // faster hits score more
+      caught++; p.s = OFF; p.fx = 0.25; p.fxc = C.green;
+      api.sfx.tone('triangle', 620 + 70 * (i % N), 930 + 70 * (i % N), 0.1, 0.35);
+    } else if (p.s === RED) lose(api, p);
+    else api.sfx.tone('square', 200, 200, 0.03, 0.06);
+  }
+  function light(api, dur) {
+    for (var tries = 0; tries < 8; tries++) {
+      var p = pads[Math.floor(Math.random() * pads.length)];
+      if (p.s !== OFF || p.fx > 0) continue;
+      var l = api.time / 90, red = api.time > 10 && Math.random() < Math.min(0.28, 0.1 + 0.15 * l);
+      p.s = red ? RED : GOLD; p.dur = red ? dur * 1.2 : dur; p.t = p.dur;
+      return;
+    }
+  }
+
+  Jeton.game({
+    id: 'isik-avi',
+    title: 'Işık avı',
+    description: 'Altın yanan ışıklara sönmeden dokun. Kırmızı yananlara sakın dokunma.',
+    controls: ['<b>Tık ya da dokunuş</b> ışığı yakalar', '<b>Ok tuşları</b> imleci gezdirir, <b>Boşluk</b> vurur'],
+    stats: [{ id: 'can', label: 'Can' }],
+    music: { preset: 3, bpm: 110 },
+
+    reset: function (api) {
+      pads = [];
+      for (var i = 0; i < N * N; i++) pads.push({ s: OFF, t: 0, dur: 1, fx: 0, fxc: C.green });
+      spawnT = 0.9; lives = 3; caught = 0; cur = 5; kbd = false;
+      api.setStat('can', lives);
+    },
+    onKey: function (key, api) {
+      var x = cur % N, y = Math.floor(cur / N);
+      if (key === 'ArrowLeft') x = (x + N - 1) % N;
+      else if (key === 'ArrowRight') x = (x + 1) % N;
+      else if (key === 'ArrowUp') y = (y + N - 1) % N;
+      else if (key === 'ArrowDown') y = (y + 1) % N;
+      else if (key === 'space' || key === 'Enter') { kbd = true; hit(api, cur); return; }
+      else return;
+      kbd = true; cur = y * N + x;
+    },
+    onPointerDown: function (api) {
+      var L = layout(api), cx = Math.floor((api.pointer.x - L.x) / L.cell), cy = Math.floor((api.pointer.y - L.y) / L.cell);
+      kbd = false;
+      if (cx >= 0 && cx < N && cy >= 0 && cy < N) hit(api, cy * N + cx);
+    },
+
+    update: function (dt, api) {
+      var l = api.time / 90, easy = Math.min(1, l), late = Math.max(0, l - 1), i, p;
+      api.intensity = easy;
+      var dur = Math.max(0.6, 1.7 - 1.0 * easy - 0.1 * late);
+      spawnT -= dt;
+      if (spawnT <= 0) {
+        spawnT = Math.max(0.26, 1.05 - 0.7 * easy - 0.08 * late) * api.rnd(0.8, 1.2);
+        light(api, dur);
+        if (l > 0.3 && Math.random() < 0.25 + 0.3 * easy) light(api, dur);   // several at once
+      }
+      for (i = 0; i < pads.length; i++) {
+        p = pads[i];
+        if (p.fx > 0) p.fx -= dt;
+        if (p.s === OFF) continue;
+        p.t -= dt;
+        if (p.t <= 0) {
+          if (p.s === GOLD) { lose(api, p); if (api.state !== 'play') return; }
+          else p.s = OFF;
+        }
+      }
+    },
+
+    draw: function (api) {
+      var g = api.ctx, L = layout(api), r = L.cell * 0.38, i;
+      g.fillStyle = C.void; g.fillRect(0, 0, api.width, api.height);
+      g.lineCap = 'round';
+      for (i = 0; i < pads.length; i++) {
+        var p = pads[i], x = L.x + (i % N + 0.5) * L.cell, y = L.y + (Math.floor(i / N) + 0.5) * L.cell;
+        if (p.s === OFF) {
+          g.fillStyle = C.wall; g.beginPath(); g.arc(x, y, r, 0, 6.283); g.fill();
+          g.strokeStyle = C.line; g.lineWidth = 2; g.stroke();
+        } else {
+          var col = p.s === GOLD ? C.gold : C.danger, frac = api.clamp(p.t / p.dur, 0, 1);
+          g.shadowColor = col; g.shadowBlur = 18; g.fillStyle = col;
+          g.beginPath(); g.arc(x, y, r * (0.8 + 0.2 * frac), 0, 6.283); g.fill(); g.shadowBlur = 0;
+          if (p.s === GOLD) {       // ring shows the time left
+            g.strokeStyle = C.ink; g.lineWidth = 3;
+            g.beginPath(); g.arc(x, y, r + 5, -Math.PI / 2, -Math.PI / 2 + 6.283 * frac); g.stroke();
+          } else {
+            g.strokeStyle = C.void; g.lineWidth = 5; g.beginPath();
+            g.moveTo(x - r * 0.35, y - r * 0.35); g.lineTo(x + r * 0.35, y + r * 0.35);
+            g.moveTo(x + r * 0.35, y - r * 0.35); g.lineTo(x - r * 0.35, y + r * 0.35); g.stroke();
+          }
+        }
+        if (p.fx > 0) {
+          g.globalAlpha = Math.min(1, p.fx * 4); g.strokeStyle = p.fxc; g.lineWidth = 4;
+          g.beginPath(); g.arc(x, y, r + (0.35 - p.fx) * 40, 0, 6.283); g.stroke(); g.globalAlpha = 1;
+        }
+      }
+      if (kbd) {
+        var kx = L.x + (cur % N + 0.5) * L.cell, ky = L.y + (Math.floor(cur / N) + 0.5) * L.cell, s = L.cell * 0.47;
+        g.strokeStyle = C.neon; g.lineWidth = 3; g.strokeRect(kx - s, ky - s, s * 2, s * 2);
+      }
+    }
+  });
+})();
+</script>
+</body>
+</html>

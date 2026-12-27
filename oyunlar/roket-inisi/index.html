@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Roket inişi · Jeton</title>
+<meta name="description" content="Roketi döndür, motoru ateşle ve piste yumuşakça indir. Tarayıcıda oynanan ücretsiz iniş oyunu.">
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../ortak/jeton.css">
+</head>
+<body>
+<script src="../../ortak/jeton.js"></script>
+<script>
+(function () {
+  'use strict';
+  var C = Jeton.colors;
+  var G = 60, THRUST = 150, FOOT = 13;                 // pixels/s², and the distance from rocket centre to its feet
+  var MAX_VY = 62, MAX_VX = 34, MAX_TILT = 0.3;        // limits for a safe landing
+  // hts: terrain heights 0..1 across the screen; padOff: pad centre as a fraction of the play width from the middle
+  var hts, padOff, padW, padH, level, rk, fuel, wind, landT, thrusting, thrT, msg, crashed, stars;
+
+  function playW(api) { return Math.min(api.width, 900); }
+  function padX(api) { return api.width / 2 + padOff * playW(api); }
+  function rangeH(api) { return (0.05 + 0.035 * Math.min(level - 1, 7)) * api.height; }
+  function padY(api) { return api.height - 36 - padH * rangeH(api); }
+  function groundY(x, api) {
+    var py = padY(api), d = Math.abs(x - padX(api)) - padW / 2;
+    if (d <= 0) return py;
+    var t = api.clamp(x / api.width, 0, 1) * (hts.length - 1), i = Math.floor(t), j = Math.min(i + 1, hts.length - 1);
+    var ty = api.height - 36 - (hts[i] + (hts[j] - hts[i]) * (t - i)) * rangeH(api);
+    return d < 36 ? py + (ty - py) * d / 36 : ty;       // the ground eases into the pad
+  }
+  function newSite(api) {
+    var n = Math.min(40, 12 + level * 2), i;
+    hts = []; for (i = 0; i <= n; i++) hts.push(Math.random());
+    padOff = api.rnd(-1, 1) * Math.min(0.38, 0.1 + 0.05 * level);
+    padW = Math.max(46, 130 - 11 * (level - 1)); padH = api.rnd(0.2, 0.8);
+    wind = level < 3 ? 0 : (Math.random() < 0.5 ? -1 : 1) * Math.min(34, 6 * (level - 2)) * api.rnd(0.6, 1);
+    fuel = Math.max(50, 100 - 5 * (level - 1));
+    rk = { x: api.width / 2 + (level === 1 ? api.rnd(-0.08, 0.08) : api.rnd(-0.35, 0.35)) * playW(api), y: 130, vx: level > 1 ? api.rnd(-25, 25) : 0, vy: 10, ang: 0 };
+    landT = 0; thrusting = false; crashed = false;
+    api.setStat('yakit', Math.ceil(fuel)); api.setStat('saha', level);
+  }
+  function tooFast() { return rk.vy > MAX_VY || Math.abs(rk.vx) > MAX_VX; }
+
+  Jeton.game({
+    id: 'roket-inisi',
+    title: 'Roket inişi',
+    description: 'Roketi dik ve yavaş biçimde piste indir. Her saha daha dar, daha engebeli ve daha rüzgârlı.',
+    controls: ['<b>Sol / sağ ok</b> roketi döndürür, <b>yukarı ok ya da Boşluk</b> motoru ateşler', '<b>Dokunmatikte</b> ekranın solu ve sağı döndürür, ortası ateşler', '<b>Hız göstergesi</b> kırmızıyken inme'],
+    stats: [{ id: 'yakit', label: 'Yakıt' }, { id: 'saha', label: 'Saha' }],
+    music: { preset: 4, bpm: 104 },
+
+    init: function () {
+      stars = [];
+      for (var i = 0; i < 40; i++) stars.push({ x: Math.random(), y: Math.random() * 0.7 });
+    },
+    reset: function (api) { level = 1; msg = ''; thrT = 0; newSite(api); },
+
+    update: function (dt, api) {
+      var w = api.width, k = api.keys, p = api.pointer;
+      api.intensity = Math.min(1, (level - 1) / 8);
+      thrusting = false;
+      if (landT > 0) {                    // resting on the pad before the next site
+        landT -= dt;
+        if (landT <= 0) { level++; msg = ''; newSite(api); }
+        return;
+      }
+      var rot = api.axisX(), burn = k.ArrowUp || k.w || k.space;
+      if (p.down) { if (p.x < w / 3) rot = -1; else if (p.x > w * 2 / 3) rot = 1; else burn = true; }
+      rk.ang = api.clamp(rk.ang + rot * 2.4 * dt, -1.7, 1.7);
+      if (burn && fuel > 0) {
+        thrusting = true; fuel = Math.max(0, fuel - 11 * dt);
+        rk.vx += Math.sin(rk.ang) * THRUST * dt; rk.vy -= Math.cos(rk.ang) * THRUST * dt;
+        thrT -= dt; if (thrT <= 0) { thrT = 0.1; api.sfx.noise('lowpass', 420, 180, 0.14, 0.14); }
+      }
+      rk.vy += G * dt; rk.vx += wind * dt;
+      rk.x += rk.vx * dt; rk.y += rk.vy * dt;
+      if (rk.x < 12) { rk.x = 12; rk.vx = 0; } else if (rk.x > w - 12) { rk.x = w - 12; rk.vx = 0; }
+      if (rk.y < 70) { rk.y = 70; if (rk.vy < 0) rk.vy = 0; }
+      api.setStat('yakit', Math.ceil(fuel));
+
+      var gy = Math.min(groundY(rk.x - 8, api), groundY(rk.x, api), groundY(rk.x + 8, api));
+      if (rk.y + FOOT < gy) return;
+      // touchdown
+      var dx = Math.abs(rk.x - padX(api)), onPad = dx <= padW / 2 - 7, landed = level - 1;
+      rk.y = gy - FOOT;
+      if (onPad && !tooFast() && Math.abs(rk.ang) <= MAX_TILT) {
+        var pts = 100 + Math.round(fuel) + Math.round(60 * (1 - dx / (padW / 2)));   // leftover fuel and a centred landing pay more
+        api.addScore(pts); msg = 'İniş başarılı  +' + pts;
+        rk.vx = 0; rk.vy = 0; rk.ang = 0; landT = 1.6; api.sfx.win();
+        return;
+      }
+      crashed = true;
+      api.gameOver({
+        title: !onPad ? 'Pistin dışına indin!' : tooFast() ? 'Sert iniş!' : 'Roket devrildi!',
+        text: landed + ' sahaya başarıyla indin.'
+      });
+    },
+
+    draw: function (api) {
+      var g = api.ctx, w = api.width, h = api.height, i, x;
+      g.fillStyle = C.void; g.fillRect(0, 0, w, h);
+      g.fillStyle = C.line;
+      for (i = 0; i < stars.length; i++) g.fillRect(stars[i].x * w, 90 + stars[i].y * (h - 90), 2, 2);
+
+      // terrain
+      g.beginPath(); g.moveTo(0, h);
+      for (x = 0; x < w + 6; x += 6) g.lineTo(x, groundY(x, api));
+      g.lineTo(w, h); g.closePath(); g.fillStyle = C.wall; g.fill();
+      g.beginPath();
+      for (x = 0; x < w + 6; x += 6) g.lineTo(x, groundY(x, api));
+      g.strokeStyle = C.line; g.lineWidth = 2; g.lineJoin = 'round'; g.stroke();
+      // pad
+      var px = padX(api), py = padY(api);
+      g.strokeStyle = C.neon; g.lineWidth = 5; g.lineCap = 'butt'; g.shadowColor = C.neon; g.shadowBlur = 10;
+      g.beginPath(); g.moveTo(px - padW / 2, py); g.lineTo(px + padW / 2, py); g.stroke(); g.shadowBlur = 0;
+      g.fillStyle = C.gold; g.fillRect(px - padW / 2 - 2, py - 8, 4, 8); g.fillRect(px + padW / 2 - 2, py - 8, 4, 8);
+
+      // rocket
+      g.save(); g.translate(rk.x, rk.y); g.rotate(rk.ang);
+      if (thrusting && api.state === 'play') {
+        g.fillStyle = C.gold; g.beginPath(); g.moveTo(-5, 8); g.lineTo(0, 20 + Math.random() * 12); g.lineTo(5, 8); g.closePath(); g.fill();
+      }
+      g.strokeStyle = C.orange; g.lineWidth = 3; g.lineCap = 'round';
+      g.beginPath(); g.moveTo(-5, 6); g.lineTo(-9, FOOT); g.moveTo(5, 6); g.lineTo(9, FOOT); g.stroke();
+      g.fillStyle = crashed ? C.danger : C.coin; g.shadowColor = C.coin; g.shadowBlur = 10;
+      g.beginPath(); g.moveTo(0, -15); g.lineTo(7, -4); g.lineTo(7, 8); g.lineTo(-7, 8); g.lineTo(-7, -4); g.closePath(); g.fill(); g.shadowBlur = 0;
+      g.fillStyle = C.neon; g.beginPath(); g.arc(0, -2, 3, 0, 6.283); g.fill();
+      g.restore();
+
+      // speed gauge: fall speed against the safe limit, red when too fast to land
+      var gx = 18, gy = 112, gh = 110, fast = tooFast();
+      g.fillStyle = C.wall; g.fillRect(gx, gy, 10, gh);
+      var fr = api.clamp(Math.max(rk.vy, Math.abs(rk.vx) * MAX_VY / MAX_VX) / 150, 0, 1);
+      g.fillStyle = fast ? C.danger : C.green; g.fillRect(gx, gy + gh * (1 - fr), 10, gh * fr);
+      g.fillStyle = C.ink; g.fillRect(gx - 3, gy + gh * (1 - MAX_VY / 150) - 1, 16, 2);
+      g.font = '600 13px Barlow, sans-serif'; g.textAlign = 'left'; g.textBaseline = 'top';
+      g.fillStyle = fast ? C.danger : C.dim; g.fillText('Hız', gx - 2, gy + gh + 6);
+      // wind arrow
+      if (wind) {
+        var wx = w - 60, wy = 124, len = 12 + Math.abs(wind), s = wind > 0 ? 1 : -1;
+        g.strokeStyle = C.violet; g.lineWidth = 3; g.lineCap = 'round'; g.beginPath();
+        g.moveTo(wx - s * len / 2, wy); g.lineTo(wx + s * len / 2, wy);
+        g.moveTo(wx + s * len / 2, wy); g.lineTo(wx + s * (len / 2 - 7), wy - 6);
+        g.moveTo(wx + s * len / 2, wy); g.lineTo(wx + s * (len / 2 - 7), wy + 6); g.stroke();
+        g.fillStyle = C.dim; g.textAlign = 'center'; g.fillText('Rüzgâr', wx, wy + 12);
+      }
+      if (api.pointer.type === 'touch' && api.state === 'play') {     // touch zones
+        g.strokeStyle = C.line; g.lineWidth = 1; g.beginPath();
+        g.moveTo(w / 3, h - 30); g.lineTo(w / 3, h); g.moveTo(w * 2 / 3, h - 30); g.lineTo(w * 2 / 3, h); g.stroke();
+      }
+      if (msg) {
+        g.fillStyle = C.green; g.font = '600 18px Barlow, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.fillText(msg, w / 2, 90 + (h - 90) * 0.3);
+      }
+    }
+  });
+})();
+</script>
+</body>
+</html>

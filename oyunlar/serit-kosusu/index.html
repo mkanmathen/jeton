@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Şerit koşusu · Jeton</title>
+<meta name="description" content="Üç şeritli neon pistte koş, bariyerlerin üstünden atla, bloklardan kaç, altınları topla. Tarayıcıda oynanan ücretsiz 3D koşu oyunu.">
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../ortak/jeton.css">
+</head>
+<body>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="../../ortak/jeton.js"></script>
+<script>
+(function () {
+  'use strict';
+  var C = Jeton.colors, LANE = 2.2, FAR = -120;
+  var view, player, stripes = [], items = [], pools = { low: [], tall: [], coin: [] }, geo = {}, mat = {};
+  var yOf = { low: 0.35, tall: 1.3, coin: 1 };
+  var lane, px, py, vy, speed, dist, nextRow, coins, safe, spin = 0;
+
+  function glow(color, k) { return new THREE.MeshStandardMaterial({ color: color, emissive: color, emissiveIntensity: k, roughness: 0.5 }); }
+  function box(w, h, d, material, x, y, z) {
+    var m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
+    m.position.set(x, y, z); view.scene.add(m); return m;
+  }
+  function addItem(type, ln, z) {
+    var it = pools[type].pop();
+    if (!it) it = { type: type, mesh: new THREE.Mesh(geo[type], mat[type]) };
+    it.lane = ln; it.z = z;
+    it.mesh.position.set(ln * LANE, yOf[type], z);
+    view.scene.add(it.mesh); items.push(it);
+  }
+  function dropItem(i) { var it = items[i]; view.scene.remove(it.mesh); pools[it.type].push(it); items.splice(i, 1); }
+
+  // One row of obstacles. The "safe" lane never holds a tall block and moves at most one lane per row,
+  // so there is always a way through.
+  function addRow(api, z) {
+    var I = api.intensity, easy = api.time < 10, used = 0;
+    safe = api.clamp(safe + Math.floor(api.rnd(-1, 2)), -1, 1);
+    for (var ln = -1; ln <= 1; ln++) {
+      var q = Math.random();
+      if (ln === safe) {
+        if (q < 0.45) addItem('coin', ln, z); else if (!easy && q < 0.65) addItem('low', ln, z);
+        continue;
+      }
+      if (easy && used) continue;
+      if (q < 0.4 + 0.3 * I) { addItem('tall', ln, z); used++; }
+      else if (q < 0.65 + 0.2 * I) { addItem('low', ln, z); used++; }
+      else if (q < 0.8) addItem('coin', ln, z);
+    }
+  }
+  function move(d, api) { var n = api.clamp(lane + d, -1, 1); if (n !== lane) { lane = n; api.sfx.tick(); } }
+  function jump(api) { if (py === 0 && vy === 0) { vy = 9.5; api.sfx.jump(); } }
+
+  Jeton.game({
+    id: 'serit-kosusu',
+    mode: '3d',
+    title: 'Şerit koşusu',
+    description: 'Üç şeritli neon pistte koş. Alçak bariyerlerin üstünden atla, yüksek bloklardan kaç, altınları topla.',
+    controls: ['<b>Sol / sağ ok</b> ya da ekranın alt yarısında sola, sağa dokunmak şerit değiştirir', '<b>Boşluk / yukarı ok</b> ya da ekranın üst yarısına dokunmak zıplatır'],
+    stats: [{ id: 'altin', label: 'Altın' }],
+    music: { preset: 0, bpm: 120 },
+
+    init: function (api) {
+      view = Jeton.three(api, { fov: 62, fogNear: 45, fogFar: 118 });
+      box(LANE * 3 + 0.6, 0.2, 150, new THREE.MeshStandardMaterial({ color: C.wall, roughness: 0.9 }), 0, -0.1, -55);
+      var neon = new THREE.MeshBasicMaterial({ color: C.neon }), dim = new THREE.MeshBasicMaterial({ color: C.line });
+      [-1.5, -0.5, 0.5, 1.5].forEach(function (k) { box(0.08, 0.04, 150, neon, k * LANE, 0.02, -55); });
+      for (var i = 0; i < 14; i++) stripes.push(box(LANE * 3, 0.03, 0.14, dim, 0, 0.01, -i * 10));
+      player = box(1, 1, 0.9, glow(C.coin, 0.3), 0, 0.5, 0);
+      geo.low = new THREE.BoxGeometry(2, 0.7, 0.4); mat.low = glow(C.orange, 0.45);
+      geo.tall = new THREE.BoxGeometry(1.8, 2.6, 0.8); mat.tall = glow(C.danger, 0.4);
+      geo.coin = new THREE.CylinderGeometry(0.45, 0.45, 0.1, 18); geo.coin.rotateX(Math.PI / 2); mat.coin = glow(C.gold, 0.8);
+    },
+
+    reset: function (api) {
+      while (items.length) dropItem(items.length - 1);
+      lane = 0; px = 0; py = 0; vy = 0; speed = 16; dist = 0; coins = 0; safe = 0;
+      api.setStat('altin', 0);
+      for (var z = -55; z > FAR + 5; z -= 22) addRow(api, z);   // a few rows already on the track
+      nextRow = 21;
+    },
+
+    onKey: function (k, api) {
+      if (k === 'ArrowLeft' || k === 'a') move(-1, api);
+      else if (k === 'ArrowRight' || k === 'd') move(1, api);
+      else if (k === 'space' || k === 'ArrowUp' || k === 'w') jump(api);
+    },
+    onPointerDown: function (api) {
+      if (api.pointer.y < api.height * 0.5) jump(api);
+      else move(api.pointer.x < api.width / 2 ? -1 : 1, api);
+    },
+
+    update: function (dt, api) {
+      api.intensity = Math.min(1, api.time / 90);
+      speed = Math.min(42, 16 + 18 * api.intensity + Math.max(0, api.time - 90) * 0.06);
+      var step = speed * dt; dist += step;
+      px += (lane * LANE - px) * Math.min(1, 14 * dt);
+      if (py > 0 || vy > 0) { vy -= 30 * dt; py += vy * dt; if (py <= 0) { py = 0; vy = 0; } }
+
+      nextRow -= step;
+      if (nextRow <= 0) { addRow(api, FAR); nextRow = speed * (1.3 - 0.55 * api.intensity); }
+
+      for (var i = items.length - 1; i >= 0; i--) {
+        var it = items[i]; it.z += step; it.mesh.position.z = it.z;
+        if (Math.abs(it.lane * LANE - px) < 1.1 && Math.abs(it.z) < (it.type === 'coin' ? 0.95 : 0.8)) {
+          if (it.type === 'coin') {
+            if (py < 1.4) { coins++; api.setStat('altin', coins); api.sfx.pick(); dropItem(i); continue; }
+          } else if (it.type === 'tall') {
+            api.gameOver({ title: 'Çarptın!', text: 'Yüksek bloklardan şerit değiştirerek kaç.' }); return;
+          } else if (py < 0.6) {
+            api.gameOver({ title: 'Takıldın!', text: 'Alçak bariyerlerin üstünden zıpla.' }); return;
+          }
+        }
+        if (it.z > 20) dropItem(i);
+      }
+      api.setScore(dist / 4 + coins * 10);
+    },
+
+    draw: function (api) {
+      // pull the camera back on narrow screens so all three lanes stay in view
+      var k = api.clamp(1.15 / (api.width / api.height), 1, 2);
+      view.camera.position.set(px * 0.3, 4.2 * k, 7.5 * k); view.camera.lookAt(px * 0.3, 1, -8);
+      player.position.set(px, 0.5 + py, 0);
+      player.rotation.z = (px - lane * LANE) * 0.25;
+      for (var i = 0; i < stripes.length; i++) stripes[i].position.z = 8 - i * 10 + (dist % 10);
+      spin += 0.05;
+      for (i = 0; i < items.length; i++) if (items[i].type === 'coin') items[i].mesh.rotation.y = spin;
+      view.render();
+    }
+  });
+})();
+</script>
+</body>
+</html>

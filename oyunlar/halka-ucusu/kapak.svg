@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 250" role="img" aria-label="Uzayda iç içe görünen parlak halkalara doğru uçan turuncu gemi">
+<rect width="400" height="250" fill="#0b0a1f"/>
+<g fill="#a9a4d6"><circle cx="40" cy="40" r="1.5"/><circle cx="350" cy="60" r="1.5"/><circle cx="90" cy="200" r="1.5"/><circle cx="320" cy="210" r="1.5"/><circle cx="60" cy="120" r="1"/><circle cx="370" cy="140" r="1"/></g>
+<g fill="none"><circle cx="230" cy="90" r="16" stroke="#4fd8ff" stroke-width="2"/><circle cx="215" cy="100" r="34" stroke="#4fd8ff" stroke-width="3"/><circle cx="195" cy="112" r="62" stroke="#ffe066" stroke-width="5"/></g>
+<path d="M130 205h80l-40 12z" fill="#ff6a3d"/>
+<path d="M170 170l16 42h-32z" fill="#ffb238"/>
+</svg>

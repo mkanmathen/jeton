@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 250" role="img" aria-label="Kıvrılan neon yolda ilerleyen turuncu araba, altın işaret ve kırmızı koni">
+<rect width="400" height="250" fill="#0b0a1f"/>
+<path d="M210 0C150 60 300 110 230 170C200 200 180 220 170 250h110c10-30 30-50 60-80C410 110 260 60 320 0z" fill="#1a1750"/>
+<path d="M265 0C205 60 355 110 285 170C255 200 235 220 225 250" fill="none" stroke="#2d2a6b" stroke-width="4" stroke-dasharray="18 16"/>
+<g fill="none" stroke="#4fd8ff" stroke-width="4"><path d="M210 0C150 60 300 110 230 170C200 200 180 220 170 250"/><path d="M320 0C260 60 410 110 340 170C310 200 290 220 280 250"/></g>
+<path d="M276 62l9 12-9 12-9-12z" fill="#ffe066"/>
+<path d="M312 118l10 20h-20z" fill="#ff3d7f"/>
+<rect x="232" y="186" width="24" height="42" fill="#ffb238"/>
+<path d="M232 220h24v8h-24z" fill="#ff6a3d"/><path d="M236 195h16v9h-16z" fill="#0b0a1f"/>
+</svg>

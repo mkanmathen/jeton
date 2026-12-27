@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Duvardan duvara · Jeton</title>
+<meta name="description" content="Tek tuşla karşı duvara atla, dikenlerden ve testerelerden kaç, altınları topla. Tarayıcıda oynanan ücretsiz refleks oyunu.">
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../ortak/jeton.css">
+</head>
+<body>
+<script src="../../ortak/jeton.js"></script>
+<script>
+(function () {
+  'use strict';
+  var C = Jeton.colors, FW = 360, FH = 560, S = 1, OX = 0, OY = 0;
+  var WALL = 28, CH = 20, PY = 410, LX = WALL + CH / 2, RX = FW - WALL - CH / 2, SAWR = 13;
+  var side = 0, cx = LX, leaping = false, things = [], dist = 0, nextAt = 260, coins = 0, speed = 130;
+
+  function fit(api) {
+    S = Math.max(0.1, Math.min((api.width - 16) / FW, (api.height - 108) / FH));
+    OX = (api.width - FW * S) / 2; OY = 96 + (api.height - 108 - FH * S) / 2;
+  }
+  function leap(api) { if (!leaping) { leaping = true; api.sfx.jump(); } }
+  // one spike strip on a wall, then (above it, so it arrives later) maybe a coin or a saw in the open stretch
+  function spawnRow(api) {
+    var gap = Math.max(150, 215 - api.time * 0.8) + api.rnd(0, 40), r = Math.random(), on = leaping ? 1 - side : side;
+    things.push({ type: 'spike', s: Math.random() < 0.62 ? on : 1 - on, y: -80, len: api.rnd(44, 76) });
+    if (api.time > 12 && r < 0.26) { gap += 70; things.push({ type: 'saw', x: FW / 2, y: -80 - gap / 2, ph: api.rnd(0, 6.283) }); }
+    else if (r < 0.7) things.push({ type: 'coin', x: api.rnd(100, FW - 100), y: -80 - gap / 2 });
+    nextAt += gap;
+  }
+
+  Jeton.game({
+    id: 'duvardan-duvara',
+    title: 'Duvardan duvara',
+    description: 'Duvara tutun, tek tuşla karşıya atla. Kırmızı dikenlere ve testerelere değme, altınları topla.',
+    controls: ['<b>Tıklama, dokunma ya da Boşluk</b> karşı duvara atlatır', 'Altınlar yalnızca <b>atlarken</b> toplanır'],
+    stats: [{ id: 'altin', label: 'Altın' }],
+    music: { preset: 3, bpm: 118 },
+
+    reset: function (api) {
+      fit(api);
+      side = 0; cx = LX; leaping = false; things = []; dist = 0; nextAt = 260; coins = 0; speed = 130;
+      api.setStat('altin', 0);
+    },
+    onKey: function (key, api) { if (key === 'space' || key === 'ArrowUp' || key === 'w') leap(api); },
+    onPointerDown: function (api) { leap(api); },
+    idle: function (dt) { dist += 40 * dt; },
+
+    update: function (dt, api) {
+      fit(api);
+      var i, t, dx, dy, wx;
+      speed = Math.min(340, 130 + api.time * 2.4);
+      api.intensity = Math.min(1, api.time / 88);
+      dist += speed * dt;
+      if (leaping) {
+        cx += (side ? -1 : 1) * 1000 * dt;
+        if (side ? cx <= LX : cx >= RX) { side = 1 - side; cx = side ? RX : LX; leaping = false; api.sfx.tick(); }
+      }
+      while (dist >= nextAt) spawnRow(api);
+
+      for (i = things.length - 1; i >= 0; i--) {
+        t = things[i]; t.y += speed * dt;
+        if (t.y > FH + 120) { things.splice(i, 1); continue; }
+        if (t.type === 'spike') {
+          wx = t.s ? RX : LX;
+          if (Math.abs(cx - wx) < 13 && PY + CH / 2 - 3 > t.y && PY - CH / 2 + 3 < t.y + t.len) {
+            api.gameOver({ title: 'Dikene değdin!', text: coins + ' altın topladın.' }); return;
+          }
+          continue;
+        }
+        if (t.type === 'saw') t.x = FW / 2 + 78 * Math.sin(t.ph + api.time * 1.7);
+        dx = t.x - cx; dy = t.y - PY;
+        if (t.type === 'saw') {
+          if (dx * dx + dy * dy < (SAWR + 8) * (SAWR + 8)) { api.gameOver({ title: 'Testereye çarptın!', text: coins + ' altın topladın.' }); return; }
+        } else if (dx * dx + dy * dy < 26 * 26) {
+          things.splice(i, 1); coins++; api.setStat('altin', coins); api.sfx.pick();
+        }
+      }
+      api.setScore(dist / 25 + coins * 5);
+    },
+
+    draw: function (api) {
+      fit(api);
+      var g = api.ctx, i, j, t, n, th, base, d, y, a;
+      g.fillStyle = C.void; g.fillRect(0, 0, api.width, api.height);
+      g.save(); g.translate(OX, OY); g.scale(S, S);
+      g.beginPath(); g.rect(0, 0, FW, FH); g.clip();
+      g.fillStyle = C.wall; g.fillRect(0, 0, WALL, FH); g.fillRect(FW - WALL, 0, WALL, FH);
+      g.strokeStyle = C.line; g.lineWidth = 2; g.beginPath();                 // wall joints slide down with the scroll
+      for (y = dist % 56 - 56; y < FH; y += 56) { g.moveTo(0, y); g.lineTo(WALL, y); g.moveTo(FW - WALL, y + 28); g.lineTo(FW, y + 28); }
+      g.stroke();
+      g.strokeStyle = C.neon; g.beginPath(); g.moveTo(WALL, 0); g.lineTo(WALL, FH); g.moveTo(FW - WALL, 0); g.lineTo(FW - WALL, FH); g.stroke();
+
+      for (i = 0; i < things.length; i++) {
+        t = things[i];
+        if (t.type === 'spike') {
+          base = t.s ? FW - WALL : WALL; d = t.s ? -1 : 1; n = Math.max(2, Math.round(t.len / 16)); th = t.len / n;
+          g.fillStyle = C.danger; g.beginPath(); g.moveTo(base, t.y);
+          for (j = 0; j < n; j++) { g.lineTo(base + d * 15, t.y + (j + 0.5) * th); g.lineTo(base, t.y + (j + 1) * th); }
+          g.closePath(); g.fill();
+        } else if (t.type === 'saw') {
+          g.fillStyle = C.danger; g.shadowColor = C.danger; g.shadowBlur = 8; g.beginPath();
+          for (j = 0; j < 20; j++) { a = j * Math.PI / 10 + dist * 0.03; n = j % 2 ? SAWR + 3 : SAWR - 3; g.lineTo(t.x + Math.cos(a) * n, t.y + Math.sin(a) * n); }
+          g.closePath(); g.fill(); g.shadowBlur = 0;
+          g.fillStyle = C.void; g.beginPath(); g.arc(t.x, t.y, 4, 0, 6.283); g.fill();
+        } else {
+          g.fillStyle = C.gold; g.shadowColor = C.gold; g.shadowBlur = 8;
+          g.beginPath(); g.arc(t.x, t.y, 8, 0, 6.283); g.fill(); g.shadowBlur = 0;
+        }
+      }
+      g.fillStyle = api.state === 'over' ? C.danger : C.coin; g.shadowColor = C.coin; g.shadowBlur = 8;      // the climber
+      g.fillRect(cx - CH / 2, PY - CH / 2, CH, CH); g.shadowBlur = 0;
+      g.fillStyle = C.void; g.fillRect(cx + (side ? -6 : 2), PY - 5, 4, 4);
+      g.restore();
+    }
+  });
+})();
+</script>
+</body>
+</html>

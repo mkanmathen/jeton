@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 250" role="img" aria-label="Neon çizgili bir tünelde, pembe bir engelin önünde uçan turuncu yılan">
+<rect width="400" height="250" fill="#0b0a1f"/>
+<g fill="none" stroke="#4fd8ff">
+<circle cx="200" cy="125" r="300" fill="#1a1750" stroke="none"/>
+<g stroke-width="1.5" opacity=".55">
+<path d="M200 125L200-200M200 125L200 450M200 125L-125 125M200 125L525 125M200 125L-30-105M200 125L430 355M200 125L430-105M200 125L-30 355M200 125L75-175M200 125L325 425M200 125L325-175M200 125L75 425M200 125L-100 0M200 125L500 250M200 125L500 0M200 125L-100 250"/>
+</g>
+<circle cx="200" cy="125" r="232" stroke-width="3"/>
+<circle cx="200" cy="125" r="150" stroke-width="2.5" opacity=".9"/>
+<circle cx="200" cy="125" r="98" stroke-width="2" opacity=".8"/>
+<circle cx="200" cy="125" r="62" stroke-width="1.5" opacity=".7"/>
+<circle cx="200" cy="125" r="38" stroke-width="1.2" opacity=".6"/>
+<circle cx="200" cy="125" r="22" stroke-width="1" opacity=".5"/>
+<circle cx="200" cy="125" r="12" fill="#0b0a1f" stroke="none"/>
+</g>
+<path d="M138 125A62 62 0 0 1 262 125Z" fill="#ff3d7f" transform="rotate(-28 200 125)"/>
+<path d="M158 168l7 9-7 9-7-9z" fill="#ffe066"/>
+<circle cx="262" cy="196" r="6" fill="#ff6a3d"/>
+<circle cx="252" cy="186" r="8" fill="#ffb238"/>
+<circle cx="241" cy="175" r="10" fill="#ff6a3d"/>
+<circle cx="229" cy="163" r="12" fill="#ffb238"/>
+<ellipse cx="215" cy="149" rx="15" ry="14" fill="#ffc45e"/>
+</svg>

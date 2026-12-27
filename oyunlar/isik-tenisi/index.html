@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Işık tenisi · Jeton</title>
+<meta name="description" content="Bilgisayara karşı bire bir raket oyunu. Top her vuruşta hızlanır, üç top kaçırınca biter. Tarayıcıda ücretsiz oyna.">
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../ortak/jeton.css">
+</head>
+<body>
+<script src="../../ortak/jeton.js"></script>
+<script>
+(function () {
+  'use strict';
+  var C = Jeton.colors, FW = 360, FH = 560, S = 1, OX = 0, OY = 0;
+  var PW = 72, PH = 10, PY = 526, AY = 24, R = 7;
+  var px = FW / 2, ax = FW / 2, ball = { x: FW / 2, y: FH / 2, vx: 0, vy: 0 }, sp = 240, serveT = 0, missed = 0, err = 0, rally = 0;
+
+  function fit(api) {
+    S = Math.max(0.1, Math.min((api.width - 16) / FW, (api.height - 108) / FH));
+    OX = (api.width - FW * S) / 2; OY = 96 + (api.height - 108 - FH * S) / 2;
+  }
+  function serve(api, down) {
+    var a = api.rnd(-0.4, 0.4);
+    sp = Math.min(420, 240 + 8 * api.score); rally = 0; err = 0; serveT = 0.9;
+    ball.x = FW / 2; ball.y = FH / 2; ball.vx = sp * Math.sin(a); ball.vy = (down ? 1 : -1) * sp * Math.cos(a);
+  }
+  // sends the ball away from a paddle; the angle grows towards the paddle's edge
+  function bounce(api, cx, dir, maxA) {
+    var a = api.clamp((ball.x - cx) / (PW / 2), -1, 1) * maxA;
+    sp = Math.min(Math.min(1100, 560 + 12 * api.score), sp + 14 + 0.5 * api.score); rally++;   // the top speed rises with the score
+    ball.vx = sp * Math.sin(a); ball.vy = dir * sp * Math.cos(a);
+    api.sfx.bounce();
+  }
+
+  Jeton.game({
+    id: 'isik-tenisi',
+    title: 'Işık tenisi',
+    description: 'Topu karşıya geçir, rakibin kaçırdığı her top bir sayı. Sen üç top kaçırırsan oyun biter.',
+    controls: ['<b>Fare ya da parmak</b> raketi taşır', '<b>Ok tuşları / A D</b> klavyeyle oynamak için', 'Raketin <b>ucuyla</b> vurursan top açılı gider'],
+    stats: [{ id: 'kacan', label: 'Kaçan' }],
+    music: { preset: 2, bpm: 110 },
+
+    reset: function (api) {
+      fit(api);
+      px = FW / 2; ax = FW / 2; missed = 0;
+      api.setStat('kacan', '0/3');
+      serve(api, true);
+    },
+    onPointerMove: function (api) { px = (api.pointer.x - OX) / S; },
+    onPointerDown: function (api) { px = (api.pointer.x - OX) / S; },
+
+    update: function (dt, api) {
+      fit(api);
+      api.intensity = Math.min(1, api.score / 15 + rally / 40);
+      px = api.clamp(px + api.axisX() * 480 * dt, PW / 2, FW - PW / 2);
+
+      // opponent: follows the ball with limited speed and a small aiming error, so angled shots get past it
+      var aiV = Math.min(260, 120 + 9 * api.score);
+      var tx = ball.vy < 0 && serveT <= 0 ? ball.x + err : FW / 2 + (ball.x - FW / 2) * 0.3;
+      ax = api.clamp(ax + api.clamp(tx - ax, -aiV * dt, aiV * dt), PW / 2, FW - PW / 2);
+
+      if (serveT > 0) { serveT -= dt; return; }
+      var n = Math.max(1, Math.ceil(sp * dt / 4)), h = dt / n;
+      for (var k = 0; k < n; k++) {
+        ball.x += ball.vx * h; ball.y += ball.vy * h;
+        if (ball.x < R) { ball.x = R; ball.vx = Math.abs(ball.vx); api.sfx.tick(); }
+        if (ball.x > FW - R) { ball.x = FW - R; ball.vx = -Math.abs(ball.vx); api.sfx.tick(); }
+        if (ball.vy > 0 && ball.y + R >= PY && ball.y - R <= PY + PH && Math.abs(ball.x - px) <= PW / 2 + R) {
+          ball.y = PY - R; bounce(api, px, -1, 0.95);
+          err = api.rnd(-1, 1) * (Math.max(8, 30 - 1.5 * api.score) + 3.5 * rally);   // long rallies tire it out
+        } else if (ball.vy < 0 && ball.y - R <= AY + PH && ball.y + R >= AY && Math.abs(ball.x - ax) <= PW / 2 + R) {
+          ball.y = AY + PH + R; bounce(api, ax, 1, 0.8);
+        }
+        if (ball.y > FH + R) {
+          missed++; api.setStat('kacan', missed + '/3');
+          if (missed >= 3) { api.gameOver({ title: 'Maç bitti!', text: 'Üç top kaçırdın.' }); return; }
+          api.sfx.wrong(); api.flash(); serve(api, true); return;
+        }
+        if (ball.y < -R) { api.addScore(1); api.sfx.pick(); serve(api, false); return; }
+      }
+    },
+
+    draw: function (api) {
+      fit(api);
+      var g = api.ctx, i;
+      g.fillStyle = C.void; g.fillRect(0, 0, api.width, api.height);
+      g.save(); g.translate(OX, OY); g.scale(S, S);
+      g.strokeStyle = C.line; g.lineWidth = 2;
+      g.beginPath(); g.moveTo(0, 0); g.lineTo(0, FH); g.moveTo(FW, 0); g.lineTo(FW, FH); g.stroke();
+      g.setLineDash([10, 10]); g.beginPath(); g.moveTo(0, FH / 2); g.lineTo(FW, FH / 2); g.stroke(); g.setLineDash([]);
+      g.fillStyle = C.dim;
+      for (i = 0; i < 3; i++) {             // misses left
+        g.globalAlpha = i < 3 - missed ? 1 : 0.25;
+        g.beginPath(); g.arc(FW - 16 - i * 16, FH / 2 + 18, 4, 0, 6.283); g.fill();
+      }
+      g.globalAlpha = 1;
+      g.shadowBlur = 8;
+      g.shadowColor = C.danger; g.fillStyle = C.danger; g.fillRect(ax - PW / 2, AY, PW, PH);
+      g.shadowColor = C.coin; g.fillStyle = api.state === 'over' ? C.danger : C.coin; g.fillRect(px - PW / 2, PY, PW, PH);
+      g.shadowColor = C.neon; g.shadowBlur = 12; g.fillStyle = C.ink;
+      if (serveT <= 0 || Math.floor(serveT * 8) % 2 === 0) { g.beginPath(); g.arc(ball.x, ball.y, R, 0, 6.283); g.fill(); }
+      g.shadowBlur = 0;
+      g.restore();
+    }
+  });
+})();
+</script>
+</body>
+</html>

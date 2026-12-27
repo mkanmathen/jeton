@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 250" role="img" aria-label="Yükselen renkli balonlar ve aralarında dikenli pembe bir mayın">
+<rect width="400" height="250" fill="#0b0a1f"/>
+<g stroke="#2d2a6b"><path d="M0 60h400M0 125h400M0 190h400"/></g>
+<g stroke="#a9a4d6" fill="none"><path d="M90 108q6 12 0 26M200 86q6 10 0 22M310 150q6 12 0 26M150 214q6 10 0 20"/></g>
+<ellipse cx="90" cy="76" rx="26" ry="32" fill="#4fd8ff"/><ellipse cx="200" cy="64" rx="18" ry="22" fill="#ffb238"/><ellipse cx="310" cy="116" rx="28" ry="34" fill="#8f6bff"/><ellipse cx="150" cy="190" rx="20" ry="24" fill="#5dfc9b"/>
+<path d="M258 170l8 16 17-6-6 17 16 8-16 8 6 17-17-6-8 16-8-16-17 6 6-17-16-8 16-8-6-17 17 6z" fill="#ff3d7f"/><circle cx="258" cy="195" r="7" fill="#0b0a1f"/>
+<g stroke="#ffb238" stroke-width="3" fill="none"><circle cx="200" cy="64" r="30"/><path d="M200 24v14M200 90v14M160 64h14M226 64h14"/></g>
+</svg>

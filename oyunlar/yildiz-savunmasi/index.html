@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Yıldız savunması · Jeton</title>
+<meta name="description" content="Merkezdeki tareti döndür, her yönden gelen düşmanları çekirdeğe ulaşmadan vur. Tarayıcıda oynanan ücretsiz nişan oyunu.">
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../ortak/jeton.css">
+</head>
+<body>
+<script src="../../ortak/jeton.js"></script>
+<script>
+(function () {
+  'use strict';
+  var C = Jeton.colors, CORE = 24;
+  // enemies live in polar coordinates around the core, shots in x/y relative to it
+  var ang, enemies, shots, sparks, lives, fireT, spawnT, hurtT;
+
+  function reach(api) { return Math.sqrt(api.width * api.width + api.height * api.height) / 2 + 40; }
+  function centreY(api) { return api.height / 2 + 20; }
+  function aim(api) { ang = Math.atan2(api.pointer.y - centreY(api), api.pointer.x - api.width / 2); }
+  function burst(x, y, color, n) {
+    for (var i = 0; i < n && sparks.length < 70; i++) {
+      var a = Math.random() * 6.283, v = 60 + Math.random() * 160;
+      sparks.push({ x: x, y: y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0.45, c: color });
+    }
+  }
+  function spawn(api) {
+    var k = api.intensity, roll = Math.random(), hp = 1;
+    if (api.time > 12 && roll < 0.2 + 0.25 * k) hp = 2;
+    if (api.time > 30 && roll < 0.05 + 0.15 * k) hp = 3;
+    var d = reach(api), secs = (api.rnd(8.5, 10.5) - 4.5 * k) * (1 + 0.25 * (hp - 1));   // time to reach the core
+    enemies.push({ a: Math.random() * 6.283, d: d, hp: hp, max: hp, r: 8 + hp * 6, v: d / secs, rot: Math.random() * 6, hitT: 0 });
+  }
+  function polygon(g, x, y, r, sides, rot) {
+    g.beginPath();
+    for (var i = 0; i < sides; i++) {
+      var a = rot + i * 6.283 / sides;
+      if (i) g.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); else g.moveTo(x + Math.cos(a) * r, y + Math.sin(a) * r);
+    }
+    g.closePath();
+  }
+
+  Jeton.game({
+    id: 'yildiz-savunmasi',
+    title: 'Yıldız savunması',
+    description: 'Tareti çevir, her yönden gelen düşmanları çekirdeğe ulaşmadan vur. Büyükler birkaç isabet ister.',
+    controls: ['<b>Fare ya da parmak</b> nişan alır, basılı tutunca ateş eder', '<b>Sol / sağ ok</b> tareti döndürür, <b>Boşluk</b> ateş eder'],
+    stats: [{ id: 'can', label: 'Can' }],
+    music: { preset: 0, bpm: 116 },
+
+    reset: function (api) {
+      ang = -Math.PI / 2; enemies = []; shots = []; sparks = [];
+      lives = 3; fireT = 0; spawnT = 1.2; hurtT = 0;
+      api.setStat('can', lives);
+    },
+    idle: function (dt) { ang += 0.4 * dt; },
+    onPointerMove: function (api) { aim(api); },
+    onPointerDown: function (api) { aim(api); },
+
+    update: function (dt, api) {
+      var k = api.intensity = Math.min(1, api.time / 100), far = reach(api), i, j;
+      ang += api.axisX() * 3.6 * dt;
+      hurtT = Math.max(0, hurtT - dt);
+
+      fireT -= dt;
+      if ((api.pointer.down || api.keys.space) && fireT <= 0 && shots.length < 40) {
+        fireT = 0.2;
+        shots.push({ x: Math.cos(ang) * (CORE + 16), y: Math.sin(ang) * (CORE + 16), vx: Math.cos(ang) * 640, vy: Math.sin(ang) * 640 });
+        api.sfx.shoot();
+      }
+      spawnT -= dt;
+      if (spawnT <= 0 && enemies.length < 40) { spawnT = Math.max(0.2, 1.5 - 1.05 * k - Math.max(0, api.time - 100) * 0.004); spawn(api); }
+
+      for (i = shots.length - 1; i >= 0; i--) {
+        var s = shots[i]; s.x += s.vx * dt; s.y += s.vy * dt;
+        if (s.x * s.x + s.y * s.y > far * far) { shots.splice(i, 1); continue; }
+        for (j = enemies.length - 1; j >= 0; j--) {
+          var e = enemies[j], dx = Math.cos(e.a) * e.d - s.x, dy = Math.sin(e.a) * e.d - s.y;
+          if (dx * dx + dy * dy < (e.r + 5) * (e.r + 5)) {
+            shots.splice(i, 1); e.hp--; e.hitT = 0.12;
+            if (e.hp <= 0) { enemies.splice(j, 1); api.addScore(e.max * 10); api.sfx.hit(); burst(s.x, s.y, C.danger, 6 + e.max * 3); }
+            else api.sfx.tick();
+            break;
+          }
+        }
+      }
+      for (i = enemies.length - 1; i >= 0; i--) {
+        var en = enemies[i]; en.d -= en.v * dt; en.rot += dt; en.hitT = Math.max(0, en.hitT - dt);
+        if (en.d < CORE + en.r * 0.6) {
+          enemies.splice(i, 1); lives--; hurtT = 0.5; api.setStat('can', lives); burst(0, 0, C.coin, 14);
+          if (lives <= 0) { api.gameOver({ title: 'Çekirdek düştü!', text: 'Düşmanlar savunmayı aştı.' }); return; }
+          api.sfx.wrong(); api.flash();
+        }
+      }
+      for (i = sparks.length - 1; i >= 0; i--) {
+        var p = sparks[i]; p.t -= dt; p.x += p.vx * dt; p.y += p.vy * dt;
+        if (p.t <= 0) sparks.splice(i, 1);
+      }
+    },
+
+    draw: function (api) {
+      var g = api.ctx, w = api.width, h = api.height, cx = w / 2, cy = centreY(api), far = reach(api), i;
+      g.fillStyle = C.void; g.fillRect(0, 0, w, h);
+      g.strokeStyle = C.line; g.lineWidth = 1;
+      for (var r = 90; r < far; r += 90) { g.beginPath(); g.arc(cx, cy, r, 0, 6.283); g.stroke(); }
+
+      for (i = 0; i < enemies.length; i++) {
+        var e = enemies[i], ex = cx + Math.cos(e.a) * e.d, ey = cy + Math.sin(e.a) * e.d;
+        polygon(g, ex, ey, e.r, e.max + 2, e.rot);
+        g.globalAlpha = 0.45 + 0.55 * e.hp / e.max;
+        g.fillStyle = e.hitT > 0 ? C.ink : C.danger; g.fill();
+        g.globalAlpha = 1; g.strokeStyle = C.danger; g.lineWidth = 2; g.stroke();
+      }
+      g.fillStyle = C.gold;
+      for (i = 0; i < shots.length; i++) { g.beginPath(); g.arc(cx + shots[i].x, cy + shots[i].y, 3.5, 0, 6.283); g.fill(); }
+      for (i = 0; i < sparks.length; i++) {
+        var p = sparks[i]; g.globalAlpha = Math.max(0, p.t / 0.45); g.fillStyle = p.c;
+        g.fillRect(cx + p.x - 2, cy + p.y - 2, 4, 4);
+      }
+      g.globalAlpha = 1;
+
+      // core and turret
+      g.shadowColor = C.neon; g.shadowBlur = 16;
+      g.fillStyle = C.wall; g.strokeStyle = hurtT > 0 || api.state === 'over' ? C.danger : C.neon; g.lineWidth = 3;
+      g.beginPath(); g.arc(cx, cy, CORE, 0, 6.283); g.fill(); g.stroke();
+      g.shadowBlur = 0;
+      g.save(); g.translate(cx, cy); g.rotate(ang);
+      g.fillStyle = C.coin; g.fillRect(4, -5, CORE + 14, 10);
+      g.restore();
+      g.fillStyle = C.orange; g.beginPath(); g.arc(cx, cy, 11, 0, 6.283); g.fill();
+    }
+  });
+})();
+</script>
+</body>
+</html>

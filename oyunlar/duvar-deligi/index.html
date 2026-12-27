@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Duvar deliği · Jeton</title>
+<meta name="description" content="Üstüne gelen duvarların deliğinden geçmek için küpü doğru hücreye taşı. Tarayıcıda oynanan ücretsiz 3D refleks oyunu.">
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../ortak/jeton.css">
+</head>
+<body>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="../../ortak/jeton.js"></script>
+<script>
+(function () {
+  'use strict';
+  var C = Jeton.colors, CELL = 2, FAR = -84;
+  var view, cube, walls = [], pool = [], blockGeo, blockMat, frameGeo, frameMat;
+  var ray, plane, hitPoint, ndc;
+  var cx, cy, dx, dy, speed, gapD, lastHole, passed;
+
+  function makeWall() {
+    var g = new THREE.Group(), blocks = [];
+    for (var i = 0; i < 9; i++) {
+      var m = new THREE.Mesh(blockGeo, blockMat);
+      m.position.set((i % 3 - 1) * CELL, (1 - Math.floor(i / 3)) * CELL, 0);
+      g.add(m); blocks.push(m);
+    }
+    var frame = new THREE.LineSegments(frameGeo, frameMat); g.add(frame);
+    return { group: g, blocks: blocks, frame: frame };
+  }
+  function steps(a, b) { return Math.abs(a % 3 - b % 3) + Math.abs(Math.floor(a / 3) - Math.floor(b / 3)); }
+  // The new hole is never the same cell as the last one and never too many moves away.
+  function addWall(api, z) {
+    var w = pool.pop() || makeWall(), maxSteps = api.intensity > 0.6 ? 2 : 3, h;
+    do { h = Math.floor(Math.random() * 9); } while (h === lastHole || steps(h, lastHole) > maxSteps);
+    lastHole = h;
+    for (var i = 0; i < 9; i++) w.blocks[i].visible = i !== h;
+    w.hx = h % 3 - 1; w.hy = 1 - Math.floor(h / 3); w.z = z; w.done = false;
+    w.frame.position.set(w.hx * CELL, w.hy * CELL, 0);
+    w.group.position.set(0, 0, z);
+    view.scene.add(w.group); walls.push(w);
+  }
+  function go(nx, ny, api) {
+    nx = api.clamp(nx, -1, 1); ny = api.clamp(ny, -1, 1);
+    if (nx !== cx || ny !== cy) { cx = nx; cy = ny; api.sfx.tick(); }
+  }
+  function lines(points, color) {
+    var g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(points), 3));
+    var l = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: color })); view.scene.add(l); return l;
+  }
+
+  Jeton.game({
+    id: 'duvar-deligi',
+    mode: '3d',
+    title: 'Duvar deliği',
+    description: 'Duvarlar üstüne geliyor. Küpü dokuz hücreden boş olana taşı ve delikten geç; duvarlar gittikçe hızlanır.',
+    controls: ['<b>Ok tuşları / WASD</b> küpü bir hücre taşır', '<b>Dokunmak ya da tıklamak</b> küpü o hücreye götürür'],
+    music: { preset: 1, bpm: 110 },
+
+    init: function (api) {
+      view = Jeton.three(api, { fov: 60, fogNear: 45, fogFar: 100 });
+      var H = CELL * 1.5, p = [], q = [], i;
+      for (i = -1; i <= 1; i += 2) { p.push(-H, i * H, 6, -H, i * H, -95, H, i * H, 6, H, i * H, -95); }   // corridor rails
+      for (i = -3; i <= 3; i += 2) { var a = i * CELL / 2; q.push(a, -H, 0, a, H, 0, -H, a, 0, H, a, 0); }  // the 3×3 grid at the cube
+      lines(p, C.neon); lines(q, C.line);
+      cube = new THREE.Mesh(new THREE.BoxGeometry(1.3, 1.3, 1.3), new THREE.MeshStandardMaterial({ color: C.coin, emissive: C.coin, emissiveIntensity: 0.3, roughness: 0.4 }));
+      view.scene.add(cube);
+      blockGeo = new THREE.BoxGeometry(CELL - 0.08, CELL - 0.08, 0.4);
+      blockMat = new THREE.MeshStandardMaterial({ color: C.danger, emissive: C.danger, emissiveIntensity: 0.3, transparent: true, opacity: 0.72, roughness: 0.6 });
+      frameGeo = new THREE.EdgesGeometry(new THREE.BoxGeometry(CELL - 0.1, CELL - 0.1, 0.5));
+      frameMat = new THREE.LineBasicMaterial({ color: C.green });
+      ray = new THREE.Raycaster(); plane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0); hitPoint = new THREE.Vector3(); ndc = new THREE.Vector2();
+    },
+
+    reset: function (api) {
+      walls.forEach(function (w) { view.scene.remove(w.group); pool.push(w); });
+      walls.length = 0;
+      cx = 0; cy = 0; dx = 0; dy = 0; speed = 14; lastHole = 4; passed = 0;
+      addWall(api, -56);
+      gapD = 0;
+    },
+
+    onKey: function (k, api) {
+      if (k === 'ArrowLeft' || k === 'a') go(cx - 1, cy, api);
+      else if (k === 'ArrowRight' || k === 'd') go(cx + 1, cy, api);
+      else if (k === 'ArrowUp' || k === 'w') go(cx, cy + 1, api);
+      else if (k === 'ArrowDown' || k === 's') go(cx, cy - 1, api);
+    },
+    onPointerDown: function (api) {      // the tapped point on the cube's plane picks the cell
+      ndc.set(api.pointer.x / api.width * 2 - 1, -(api.pointer.y / api.height) * 2 + 1);
+      ray.setFromCamera(ndc, view.camera);
+      if (ray.ray.intersectPlane(plane, hitPoint)) go(Math.round(hitPoint.x / CELL), Math.round(hitPoint.y / CELL), api);
+    },
+
+    update: function (dt, api) {
+      api.intensity = Math.min(1, api.time / 80);
+      speed = Math.min(46, 14 + 22 * api.intensity + Math.max(0, api.time - 80) * 0.08);
+      var step = speed * dt, f = Math.min(1, 22 * dt);
+      dx += (cx * CELL - dx) * f; dy += (cy * CELL - dy) * f;
+
+      gapD -= step;
+      if (gapD <= 0) { addWall(api, FAR); gapD = speed * (2 - 1.2 * api.intensity); }
+
+      for (var i = walls.length - 1; i >= 0; i--) {
+        var w = walls[i]; w.z += step; w.group.position.z = w.z;
+        if (!w.done && w.z >= -0.85) {               // the wall reaches the cube
+          w.done = true;
+          if (w.hx !== cx || w.hy !== cy) { api.gameOver({ title: 'Duvara çarptın!', text: passed + ' duvardan geçtin.' }); return; }
+          passed++; api.setScore(passed); api.sfx.pass();
+        }
+        if (w.z > 3) { view.scene.remove(w.group); pool.push(w); walls.splice(i, 1); }
+      }
+    },
+
+    draw: function (api) {
+      var k = api.clamp(0.85 / (api.width / api.height), 1, 1.7);   // further back on narrow screens
+      view.camera.position.set(0, 1.4, 11 * k); view.camera.lookAt(0, 0, -6);
+      cube.position.set(dx, dy, 0);
+      view.render();
+    }
+  });
+})();
+</script>
+</body>
+</html>

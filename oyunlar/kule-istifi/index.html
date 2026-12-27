@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kule istifi · Jeton</title>
+<meta name="description" content="Kayan katı tam zamanında bırak, taşan kısım kesilsin, kuleyi yükselt. Tarayıcıda oynanan ücretsiz 3D istif oyunu.">
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../ortak/jeton.css">
+</head>
+<body>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="../../ortak/jeton.js"></script>
+<script>
+(function () {
+  'use strict';
+  var C = Jeton.colors, BASE = 4, SH = 0.6, RANGE = 5.5, KEEP = 26, SNAP = 0.15;
+  var view, boxGeo, mats = [];
+  var slabs = [], scraps = [];          // placed slab meshes (newest last) and falling pieces
+  var top = { x: 0, z: 0, sx: BASE, sz: BASE }, cur = null;
+  var level = 0, dir = 1, off = 0, perfect = 0, streak = 0, camY = 0, lastDraw = 0;
+
+  function slabMesh(colorNo, sx, sz, x, y, z) {
+    var m = new THREE.Mesh(boxGeo, mats[colorNo % mats.length]);
+    m.scale.set(Math.max(0.01, sx), SH, Math.max(0.01, sz)); m.position.set(x, y, z); view.scene.add(m);
+    return m;
+  }
+  function spawn() {                    // next slab starts at one end of its track, alternating x and z
+    level++;
+    dir = level % 4 < 2 ? 1 : -1; off = -RANGE * dir;
+    cur = { axis: level % 2 ? 'x' : 'z', x: top.x, z: top.z, sx: top.sx, sz: top.sz };
+    cur[cur.axis] = top[cur.axis] + off;
+    cur.mesh = slabMesh(level, cur.sx, cur.sz, cur.x, level * SH, cur.z);
+  }
+  function slide(dt) {
+    if (!cur) return;
+    var speed = 4.5 + Math.min(6, level * 0.13);
+    off += dir * speed * dt;
+    if (off > RANGE) { off = RANGE; dir = -1; } else if (off < -RANGE) { off = -RANGE; dir = 1; }
+    cur[cur.axis] = top[cur.axis] + off;
+    cur.mesh.position.set(cur.x, level * SH, cur.z);
+  }
+  function drop(api) {
+    if (!cur) return;
+    var a = cur.axis, sk = a === 'x' ? 'sx' : 'sz', d = cur[a] - top[a], ad = Math.abs(d), size = top[sk], y = level * SH;
+    if (ad >= size - 0.02) {            // no overlap at all: the slab falls and the round ends
+      scraps.push({ mesh: cur.mesh, vy: 0, axis: a, spin: d > 0 ? 1 : -1 }); cur = null;
+      api.gameOver({ title: 'Iskaladın!', text: (level - 1) + ' kat çıktın, ' + perfect + ' kusursuz.' });
+      return;
+    }
+    if (ad < SNAP) {                    // perfect: snap in place, keep the full size
+      cur[a] = top[a]; perfect++; streak++; api.addScore(3); api.setStat('kusursuz', perfect);
+      var f = 660 * Math.pow(2, Math.min(streak, 12) / 12);
+      api.sfx.tone('triangle', f, f, 0.1, 0.4); api.sfx.tone('triangle', f * 1.5, f * 1.5, 0.2, 0.4, 0.08);
+    } else {                            // cut off the overhang
+      var keep = size - ad, sign = d > 0 ? 1 : -1;
+      cur[sk] = keep; cur[a] = top[a] + d / 2;
+      var cut = { x: cur.x, z: cur.z, sx: cur.sx, sz: cur.sz };
+      cut[sk] = ad; cut[a] = cur[a] + sign * (keep + ad) / 2;
+      scraps.push({ mesh: slabMesh(level, cut.sx, cut.sz, cut.x, y, cut.z), vy: 0, axis: a, spin: sign });
+      streak = 0; api.addScore(1); api.sfx.hit();
+    }
+    cur.mesh.scale.set(Math.max(0.01, cur.sx), SH, Math.max(0.01, cur.sz)); cur.mesh.position.set(cur.x, y, cur.z);
+    slabs.push(cur.mesh);
+    if (slabs.length > KEEP) view.scene.remove(slabs.shift());   // far below the camera by now
+    top = { x: cur.x, z: cur.z, sx: cur.sx, sz: cur.sz };
+    spawn();
+  }
+
+  Jeton.game({
+    id: 'kule-istifi',
+    mode: '3d',
+    title: 'Kule istifi',
+    description: 'Kayan katı kulenin tam üstündeyken bırak. Taşan kısım kesilir, tamamen ıskalarsan oyun biter.',
+    controls: ['<b>Tıkla, dokun ya da Boşluk</b> katı bırakır', '<b>Kusursuz hizalama</b> fazladan puan verir'],
+    stats: [{ id: 'kusursuz', label: 'Kusursuz' }],
+    music: { preset: 0, bpm: 104 },
+
+    init: function (api) {
+      view = Jeton.three(api, { fov: 45, fogNear: 30, fogFar: 90 });
+      boxGeo = new THREE.BoxGeometry(1, 1, 1);
+      [C.neon, C.violet, C.green, C.gold, C.coin, C.orange].forEach(function (c) {
+        mats.push(new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 0.18, roughness: 0.55 }));
+      });
+      var pillar = new THREE.Mesh(boxGeo, new THREE.MeshStandardMaterial({ color: C.wall, roughness: 0.9 }));
+      pillar.scale.set(BASE, 40, BASE); pillar.position.y = -SH / 2 - 20; view.scene.add(pillar);
+    },
+
+    reset: function (api) {
+      slabs.forEach(function (m) { view.scene.remove(m); });
+      scraps.forEach(function (s) { view.scene.remove(s.mesh); });
+      if (cur) view.scene.remove(cur.mesh);
+      slabs.length = 0; scraps.length = 0; cur = null;
+      top = { x: 0, z: 0, sx: BASE, sz: BASE }; level = 0; perfect = 0; streak = 0; camY = 0;
+      slabs.push(slabMesh(0, BASE, BASE, 0, 0, 0));
+      api.setStat('kusursuz', 0);
+      spawn();
+    },
+    onPointerDown: function (api) { drop(api); },
+    onKey: function (key, api) { if (key === 'space' || key === 'ArrowUp' || key === 'ArrowDown' || key === 'Enter') drop(api); },
+
+    idle: function (dt) { slide(dt); },
+    update: function (dt, api) {
+      api.intensity = Math.min(1, level / 45);
+      slide(dt);
+    },
+
+    draw: function (api) {
+      var now = performance.now(), fdt = api.state === 'pause' ? 0 : Math.min(0.05, (now - lastDraw) / 1000); lastDraw = now;
+      for (var i = scraps.length - 1; i >= 0; i--) {     // cut pieces tumble away
+        var s = scraps[i]; s.vy -= 26 * fdt; s.mesh.position.y += s.vy * fdt;
+        if (s.axis === 'x') { s.mesh.rotation.z -= s.spin * 1.6 * fdt; s.mesh.position.x += s.spin * 1.2 * fdt; }
+        else { s.mesh.rotation.x += s.spin * 1.6 * fdt; s.mesh.position.z += s.spin * 1.2 * fdt; }
+        if (s.mesh.position.y < camY - 30) { view.scene.remove(s.mesh); scraps.splice(i, 1); }
+      }
+      camY += (level * SH - camY) * Math.min(1, 4 * fdt);
+      var k = Math.max(1, 1 / view.camera.aspect);       // step back on narrow screens
+      view.camera.position.set(8.5 * k, camY + 8 * k, 8.5 * k); view.camera.lookAt(0, camY + 0.3, 0);
+      view.render();
+    }
+  });
+})();
+</script>
+</body>
+</html>

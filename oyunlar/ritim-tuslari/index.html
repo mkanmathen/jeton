@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ritim tuşları · Jeton</title>
+<meta name="description" content="Düşen notalar çizgiye gelince doğru tuşa bas, seriyi bozma. Tarayıcıda oynanan ücretsiz ritim oyunu.">
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../ortak/jeton.css">
+</head>
+<body>
+<script src="../../ortak/jeton.js"></script>
+<script>
+(function () {
+  'use strict';
+  var C = Jeton.colors;
+  var KEYS = { d: 0, f: 1, j: 2, k: 3, ArrowLeft: 0, ArrowDown: 1, ArrowUp: 2, ArrowRight: 3 };
+  var LABEL = ['D', 'F', 'J', 'K'], LCOL = [C.neon, C.green, C.gold, C.violet];
+  var FREQ = [261.6, 329.6, 392, 523.3], SHIFT = [0, 5, 7, 3];   // lane tones, moved a few semitones every two bars
+  var TAM = 0.06, IYI = 0.14;                                    // timing windows in seconds
+  // notes[i] = { t: time it reaches the line, lane, lead: seconds it takes to fall }
+  var notes, nextT, stepNo, lastLane, combo, bestCombo, health, press, judge, judgeT, judgeCol;
+
+  function level(api) { return api.time / 90; }
+  function say(text, col) { judge = text; judgeCol = col; judgeT = 0.6; }
+  function multiplier() { return 1 + Math.min(4, Math.floor(combo / 10)); }
+
+  // fills the beat grid (eighth notes) about two seconds ahead
+  function generate(api) {
+    while (nextT < api.time + 2.2 && notes.length < 80) {
+      var l = level(api), onBeat = stepNo % 2 === 0;
+      var p = onBeat ? 0.6 + 0.4 * Math.min(1, l * 1.5) : (l < 0.12 ? 0 : Math.min(0.75, 0.9 * l));
+      var lead = Math.max(0.85, 1.7 - 0.6 * Math.min(1, l) - 0.15 * Math.max(0, l - 1));
+      if (Math.random() < p) {
+        var lane = Math.floor(Math.random() * 4);
+        if (lane === lastLane && Math.random() < 0.7) lane = (lane + 1 + Math.floor(Math.random() * 3)) % 4;
+        lastLane = lane;
+        notes.push({ t: nextT, lane: lane, lead: lead });
+        if (l > 0.5 && Math.random() < Math.min(0.35, 0.3 * (l - 0.5))) notes.push({ t: nextT, lane: (lane + 1 + Math.floor(Math.random() * 3)) % 4, lead: lead });
+      }
+      stepNo++;
+      var bpm = 100 + 40 * Math.min(1, l) + 30 * api.clamp(l - 1, 0, 1.5);
+      nextT += 30 / bpm;
+    }
+  }
+  function miss(api, text, cost) {
+    combo = 0; health -= cost; say(text, C.danger);
+    api.sfx.tone('sawtooth', 150, 110, 0.12, 0.12);
+    if (health <= 0) { health = 0; api.gameOver({ title: 'Ritim koptu!', text: 'En uzun serin ' + bestCombo + '.' }); }
+  }
+  function hit(api, lane) {
+    if (lane < 0 || lane > 3) return;
+    press[lane] = 0.15;
+    var best = -1, bd = IYI, i, d;
+    for (i = 0; i < notes.length; i++) {
+      d = Math.abs(notes[i].t - api.time);
+      if (notes[i].lane === lane && d <= bd) { bd = d; best = i; }
+    }
+    if (best < 0) { miss(api, 'Boş', 3); return; }
+    notes.splice(best, 1);
+    var tam = bd <= TAM;
+    combo++; if (combo > bestCombo) bestCombo = combo;
+    api.addScore((tam ? 10 : 5) * multiplier());
+    health = Math.min(100, health + (tam ? 4 : 2));
+    say(tam ? 'Tam' : 'İyi', tam ? C.gold : C.neon);
+    var f = FREQ[lane] * Math.pow(2, SHIFT[Math.floor(stepNo / 32) % 4] / 12);
+    api.sfx.tone('triangle', f, f, 0.22, 0.4);
+    if (tam) api.sfx.tone('sine', f * 2, f * 2, 0.12, 0.12);
+  }
+  function field(api) {
+    var pw = Math.min(api.width, 440);
+    return { pw: pw, left: (api.width - pw) / 2, lane: pw / 4, top: 104, line: api.height - Math.max(90, api.height * 0.16) };
+  }
+
+  Jeton.game({
+    id: 'ritim-tuslari',
+    title: 'Ritim tuşları',
+    description: 'Nota çizgiye geldiği anda şeridinin tuşuna bas. Seri uzadıkça puan katlanır.',
+    controls: ['<b>D F J K</b> ya da <b>ok tuşları</b> (sol, aşağı, yukarı, sağ) dört şerit için', '<b>Dokunmatikte</b> şeride dokun'],
+    stats: [{ id: 'seri', label: 'Seri' }],
+    music: false,
+
+    reset: function (api) {
+      notes = []; nextT = 2; stepNo = 0; lastLane = -1; combo = 0; bestCombo = 0; health = 100;
+      press = [0, 0, 0, 0]; judge = ''; judgeT = 0; judgeCol = C.ink;
+      api.setStat('seri', 0);
+    },
+    onKey: function (key, api) { if (KEYS.hasOwnProperty(key)) hit(api, KEYS[key]); },
+    onPointerDown: function (api) {
+      var F = field(api);
+      hit(api, api.clamp(Math.floor((api.pointer.x - F.left) / F.lane), 0, 3));
+    },
+
+    update: function (dt, api) {
+      var l = level(api), i;
+      api.intensity = Math.min(1, l);
+      generate(api);
+      for (i = 0; i < 4; i++) if (press[i] > 0) press[i] -= dt;
+      if (judgeT > 0) judgeT -= dt;
+      for (i = notes.length - 1; i >= 0; i--) {
+        if (api.time - notes[i].t > IYI) {
+          notes.splice(i, 1);
+          miss(api, 'Kaçtı', 12 + 6 * Math.min(2, l));
+          if (api.state !== 'play') break;
+        }
+      }
+      api.setStat('seri', combo);
+    },
+
+    draw: function (api) {
+      var g = api.ctx, w = api.width, h = api.height, F = field(api), i, x;
+      g.fillStyle = C.void; g.fillRect(0, 0, w, h);
+      g.textAlign = 'center'; g.textBaseline = 'middle';
+
+      // lanes and hit targets
+      for (i = 0; i < 4; i++) {
+        x = F.left + i * F.lane;
+        if (press[i] > 0) { g.globalAlpha = press[i] * 2; g.fillStyle = LCOL[i]; g.fillRect(x, F.top, F.lane, h - F.top); g.globalAlpha = 1; }
+        g.strokeStyle = LCOL[i]; g.lineWidth = 2; g.strokeRect(x + 8, F.line - 11, F.lane - 16, 22);
+        g.fillStyle = C.dim; g.font = '600 16px Barlow, sans-serif'; g.fillText(LABEL[i], x + F.lane / 2, F.line + 36);
+      }
+      g.strokeStyle = C.line; g.lineWidth = 1; g.beginPath();
+      for (i = 0; i <= 4; i++) { g.moveTo(F.left + i * F.lane, F.top); g.lineTo(F.left + i * F.lane, h); }
+      g.stroke();
+      g.strokeStyle = C.neon; g.lineWidth = 2; g.beginPath(); g.moveTo(F.left, F.line); g.lineTo(F.left + F.pw, F.line); g.stroke();
+
+      // notes
+      for (i = 0; i < notes.length; i++) {
+        var n = notes[i], y = F.line - (n.t - api.time) / n.lead * (F.line - F.top);
+        if (y < F.top - 10) continue;
+        g.shadowColor = LCOL[n.lane]; g.shadowBlur = 10; g.fillStyle = LCOL[n.lane];
+        g.fillRect(F.left + n.lane * F.lane + 10, y - 8, F.lane - 20, 16);
+      }
+      g.shadowBlur = 0;
+
+      // health bar
+      g.fillStyle = C.wall; g.fillRect(F.left, 92, F.pw, 6);
+      g.fillStyle = health < 30 ? C.danger : C.green; g.fillRect(F.left, 92, F.pw * api.clamp(health / 100, 0, 1), 6);
+
+      if (judgeT > 0 && judge) {
+        g.globalAlpha = Math.min(1, judgeT * 3); g.fillStyle = judgeCol;
+        g.font = 'italic 700 40px "Barlow Condensed", sans-serif'; g.fillText(judge, w / 2, F.line - 90);
+        g.globalAlpha = 1;
+      }
+      if (multiplier() > 1) {
+        g.fillStyle = C.coin; g.font = '600 16px Barlow, sans-serif'; g.fillText('×' + multiplier(), w / 2, F.line - 52);
+      }
+    }
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 250" role="img" aria-label="Dört şeritte vuruş çizgisine doğru düşen renkli notalar">
+<rect width="400" height="250" fill="#0b0a1f"/>
+<path d="M260 0h60v250h-60z" fill="#8f6bff" opacity=".18"/>
+<g stroke="#2d2a6b"><path d="M80 0v250M140 0v250M200 0v250M260 0v250M320 0v250"/></g>
+<path d="M80 22h240v6H80z" fill="#1a1750"/><path d="M80 22h170v6H80z" fill="#5dfc9b"/>
+<path d="M80 200h240" stroke="#4fd8ff" stroke-width="3"/>
+<g fill="none" stroke-width="2"><rect x="88" y="189" width="44" height="22" stroke="#4fd8ff"/><rect x="148" y="189" width="44" height="22" stroke="#5dfc9b"/><rect x="208" y="189" width="44" height="22" stroke="#ffe066"/><rect x="268" y="189" width="44" height="22" stroke="#8f6bff"/></g>
+<path d="M90 60h40v16H90zM90 150h40v16H90z" fill="#4fd8ff"/>
+<path d="M150 105h40v16h-40z" fill="#5dfc9b"/>
+<path d="M210 45h40v16h-40zM210 150h40v16h-40z" fill="#ffe066"/>
+<path d="M270 192h40v16h-40zM270 90h40v16h-40z" fill="#8f6bff"/>
+<circle cx="290" cy="200" r="30" fill="none" stroke="#ffb238" stroke-width="3" opacity=".8"/>
+</svg>

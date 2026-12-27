@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 250" role="img" aria-label="Yuvarlak bir kadranda altın yaya doğru dönen turuncu ibre">
+<rect width="400" height="250" fill="#0b0a1f"/>
+<circle cx="200" cy="125" r="88" fill="none" stroke="#1a1750" stroke-width="22"/>
+<g stroke="#2d2a6b" stroke-width="2"><path d="M200 26v22M200 202v22M101 125h22M277 125h22M130 55l16 16M254 179l16 16M130 195l16-16M254 71l16-16"/></g>
+<path d="M262 63a88 88 0 0 1 26 62" fill="none" stroke="#ffe066" stroke-width="22"/>
+<path d="M278 85a88 88 0 0 1 5 12" fill="none" stroke="#f3f0ff" stroke-width="22"/>
+<path d="M200 73a52 52 0 1 1-52 52" fill="none" stroke="#4fd8ff" stroke-width="4"/>
+<path d="M200 125l88-52" stroke="#ff6a3d" stroke-width="7" stroke-linecap="round"/>
+<circle cx="200" cy="125" r="13" fill="#ffb238"/>
+<g fill="#ffb238"><circle cx="180" cy="160" r="6"/><circle cx="200" cy="160" r="6"/></g><circle cx="220" cy="160" r="6" fill="#2d2a6b"/>
+</svg>

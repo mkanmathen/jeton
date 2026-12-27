@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sürü · Jeton</title>
+<meta name="description" content="Kenarlardan akan sürüden kaç, kendiliğinden ateş eden silahınla hayatta kal, altın kırıntılarını topla. Ücretsiz tarayıcı oyunu.">
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../ortak/jeton.css">
+</head>
+<body>
+<script src="../../ortak/jeton.js"></script>
+<script>
+(function () {
+  'use strict';
+  var C = Jeton.colors, PR = 13, TOP = 96;
+  var me, foes, shots, shards, sparks, lives, spawnT, fireT, safeT, gold, faceA;
+
+  function burst(x, y, color, n) {
+    for (var i = 0; i < n && sparks.length < 70; i++) {
+      var a = Math.random() * 6.283, v = 50 + Math.random() * 150;
+      sparks.push({ x: x, y: y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0.4, c: color });
+    }
+  }
+  function spawn(api) {
+    var w = api.width, h = api.height, side = Math.floor(Math.random() * 4), k = api.intensity;
+    var big = api.time > 25 && Math.random() < 0.08 + 0.17 * k;
+    var e = { x: 0, y: 0, hp: big ? 3 : 1, r: big ? 18 : 11, v: (api.rnd(55, 75) + 70 * k) * (big ? 0.7 : 1), hitT: 0 };
+    if (side === 0) { e.x = -24; e.y = api.rnd(0, h); } else if (side === 1) { e.x = w + 24; e.y = api.rnd(0, h); }
+    else if (side === 2) { e.x = api.rnd(0, w); e.y = -24; } else { e.x = api.rnd(0, w); e.y = h + 24; }
+    foes.push(e);
+  }
+
+  Jeton.game({
+    id: 'suru',
+    title: 'Sürü',
+    description: 'Sürü her yandan gelir ve büyür. Silahın en yakın düşmana kendiliğinden ateş eder; kaç ve altınları topla.',
+    controls: ['<b>Ok tuşları / WASD</b> hareket ettirir', '<b>Fare ya da parmak:</b> basılı tuttuğun yere doğru gidersin'],
+    stats: [{ id: 'can', label: 'Can' }, { id: 'altin', label: 'Altın' }],
+    music: { preset: 2, bpm: 120 },
+
+    reset: function (api) {
+      me = { x: api.width / 2, y: (api.height + TOP) / 2 };
+      foes = []; shots = []; shards = []; sparks = [];
+      lives = 3; spawnT = 1.2; fireT = 0.5; safeT = 0; gold = 0; faceA = -Math.PI / 2;
+      api.setStat('can', lives); api.setStat('altin', 0);
+    },
+
+    update: function (dt, api) {
+      var w = api.width, h = api.height, k = api.intensity = Math.min(1, api.time / 120), i, j, dx, dy, d;
+      // movement: keys, or towards the held pointer
+      var mx = api.axisX(), my = -api.axisY();
+      if (!mx && !my && api.pointer.down) {
+        dx = api.pointer.x - me.x; dy = api.pointer.y - me.y; d = Math.sqrt(dx * dx + dy * dy);
+        if (d > 8) { mx = dx / d; my = dy / d; }
+      } else if (mx && my) { mx *= 0.7071; my *= 0.7071; }
+      me.x = api.clamp(me.x + mx * 235 * dt, PR, Math.max(PR, w - PR));
+      me.y = api.clamp(me.y + my * 235 * dt, TOP, Math.max(TOP, h - PR));
+      safeT = Math.max(0, safeT - dt);
+
+      spawnT -= dt;
+      if (spawnT <= 0 && foes.length < 90) { spawnT = 1.1 - 0.9 * k; spawn(api); if (api.time > 60 && foes.length < 90) spawn(api); }
+
+      // enemies chase, push each other apart a little, and find the nearest one for the gun
+      var near = null, nearD = 440 * 440;
+      for (i = foes.length - 1; i >= 0; i--) {
+        var e = foes[i]; dx = me.x - e.x; dy = me.y - e.y; d = Math.sqrt(dx * dx + dy * dy) || 1;
+        e.x += dx / d * e.v * dt; e.y += dy / d * e.v * dt; e.hitT = Math.max(0, e.hitT - dt);
+        for (j = i - 1; j >= 0; j--) {
+          var o = foes[j], ox = e.x - o.x, oy = e.y - o.y, gap = e.r + o.r, od = ox * ox + oy * oy;
+          if (od < gap * gap && od > 0.01) { od = Math.sqrt(od); var push = (gap - od) / od * 0.5; e.x += ox * push; e.y += oy * push; o.x -= ox * push; o.y -= oy * push; }
+        }
+        if (d * d < nearD) { nearD = d * d; near = e; }
+        if (d < e.r + PR - 3 && safeT <= 0) {
+          foes.splice(i, 1); if (near === e) { near = null; nearD = 440 * 440; }
+          lives--; safeT = 1.3; api.setStat('can', lives); burst(me.x, me.y, C.coin, 14);
+          if (lives <= 0) { api.gameOver({ title: 'Sürü seni yuttu!', text: gold + ' altın topladın.' }); return; }
+          api.sfx.wrong(); api.flash();
+        }
+      }
+      fireT -= dt;
+      if (near && fireT <= 0 && shots.length < 30) {
+        fireT = 0.34 - 0.1 * k;
+        faceA = Math.atan2(near.y - me.y, near.x - me.x);
+        shots.push({ x: me.x, y: me.y, vx: Math.cos(faceA) * 540, vy: Math.sin(faceA) * 540, t: 0.9 });
+        api.sfx.shoot();
+      }
+      for (i = shots.length - 1; i >= 0; i--) {
+        var s = shots[i]; s.t -= dt; s.x += s.vx * dt; s.y += s.vy * dt;
+        if (s.t <= 0) { shots.splice(i, 1); continue; }
+        for (j = foes.length - 1; j >= 0; j--) {
+          var f = foes[j];
+          if ((f.x - s.x) * (f.x - s.x) + (f.y - s.y) * (f.y - s.y) < (f.r + 4) * (f.r + 4)) {
+            shots.splice(i, 1); f.hp--; f.hitT = 0.1;
+            if (f.hp <= 0) {
+              foes.splice(j, 1); api.addScore(5); api.sfx.hit(); burst(f.x, f.y, C.danger, 7);
+              if (shards.length < 80) shards.push({ x: f.x, y: f.y, t: 9, worth: f.r > 12 ? 30 : 10 });
+            }
+            break;
+          }
+        }
+      }
+      // gold shards drift to the player when close, and fade after a while
+      for (i = shards.length - 1; i >= 0; i--) {
+        var q = shards[i]; q.t -= dt; dx = me.x - q.x; dy = me.y - q.y; d = Math.sqrt(dx * dx + dy * dy) || 1;
+        if (d < 80) { q.x += dx / d * 320 * dt; q.y += dy / d * 320 * dt; }
+        if (d < PR + 8) { shards.splice(i, 1); gold++; api.setStat('altin', gold); api.addScore(q.worth); api.sfx.pick(); }
+        else if (q.t <= 0) shards.splice(i, 1);
+      }
+      for (i = sparks.length - 1; i >= 0; i--) {
+        var p = sparks[i]; p.t -= dt; p.x += p.vx * dt; p.y += p.vy * dt;
+        if (p.t <= 0) sparks.splice(i, 1);
+      }
+    },
+
+    draw: function (api) {
+      var g = api.ctx, w = api.width, h = api.height, i;
+      g.fillStyle = C.void; g.fillRect(0, 0, w, h);
+      g.strokeStyle = C.line; g.lineWidth = 1;
+      for (var x = 0; x < w; x += 56) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); }
+      for (var y = 0; y < h; y += 56) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
+
+      g.fillStyle = C.gold;
+      for (i = 0; i < shards.length; i++) {
+        var q = shards[i]; g.globalAlpha = q.t < 2 ? 0.35 + 0.65 * (Math.floor(q.t * 8) % 2) : 1;
+        g.beginPath(); g.moveTo(q.x, q.y - 7); g.lineTo(q.x + 5, q.y); g.lineTo(q.x, q.y + 7); g.lineTo(q.x - 5, q.y); g.closePath(); g.fill();
+      }
+      g.globalAlpha = 1;
+      for (i = 0; i < foes.length; i++) {
+        var e = foes[i], a = Math.atan2(me.y - e.y, me.x - e.x);
+        g.fillStyle = e.hitT > 0 ? C.ink : (e.r > 12 ? C.violet : C.danger);
+        g.beginPath();                               // a wedge pointing at the player
+        g.moveTo(e.x + Math.cos(a) * e.r * 1.15, e.y + Math.sin(a) * e.r * 1.15);
+        g.lineTo(e.x + Math.cos(a + 2.4) * e.r, e.y + Math.sin(a + 2.4) * e.r);
+        g.lineTo(e.x - Math.cos(a) * e.r * 0.3, e.y - Math.sin(a) * e.r * 0.3);
+        g.lineTo(e.x + Math.cos(a - 2.4) * e.r, e.y + Math.sin(a - 2.4) * e.r);
+        g.closePath(); g.fill();
+      }
+      g.fillStyle = C.neon;
+      for (i = 0; i < shots.length; i++) { g.beginPath(); g.arc(shots[i].x, shots[i].y, 3.5, 0, 6.283); g.fill(); }
+      for (i = 0; i < sparks.length; i++) {
+        var p = sparks[i]; g.globalAlpha = Math.max(0, p.t / 0.4); g.fillStyle = p.c; g.fillRect(p.x - 2, p.y - 2, 4, 4);
+      }
+      g.globalAlpha = 1;
+
+      // player: blinks while invulnerable
+      if (api.state !== 'play' || !(safeT > 0 && Math.floor(safeT * 10) % 2)) {
+        g.shadowColor = C.coin; g.shadowBlur = 14;
+        g.fillStyle = api.state === 'over' ? C.danger : C.coin;
+        g.beginPath(); g.arc(me.x, me.y, PR, 0, 6.283); g.fill();
+        g.shadowBlur = 0;
+        g.strokeStyle = C.orange; g.lineWidth = 5; g.lineCap = 'round';
+        g.beginPath(); g.moveTo(me.x + Math.cos(faceA) * 6, me.y + Math.sin(faceA) * 6); g.lineTo(me.x + Math.cos(faceA) * (PR + 7), me.y + Math.sin(faceA) * (PR + 7)); g.stroke();
+        g.lineCap = 'butt';
+      }
+    }
+  });
+})();
+</script>
+</body>
+</html>

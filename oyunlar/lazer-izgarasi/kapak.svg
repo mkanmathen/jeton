@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 250" role="img" aria-label="Beşe beş ızgarada pembe lazer ışınlarından kaçan turuncu top ve altın jeton">
+<rect width="400" height="250" fill="#0b0a1f"/>
+<path d="M110 60h180l70 170H40z" fill="#1a1750"/>
+<path d="M92 104h216l14 34H78z" fill="#ff3d7f" opacity=".85"/>
+<path d="M218 60h36l42 170h-56z" fill="#ff3d7f" opacity=".3"/>
+<g stroke="#4fd8ff" stroke-width="1.5" fill="none" opacity=".8"><path d="M110 60h180l70 170H40zM146 60l-50 170M182 60l-28 170M218 60l22 170M254 60l42 170M98 90h204M92 104M78 138h244M64 172h272M52 200h296"/></g>
+<path d="M60 121h280" stroke="#f3f0ff" stroke-width="4"/>
+<ellipse cx="290" cy="186" rx="13" ry="6" fill="#ffe066"/><path d="M277 180h26v6h-26z" fill="#ffe066"/><ellipse cx="290" cy="180" rx="13" ry="6" fill="#ffe066" stroke="#0b0a1f"/>
+<circle cx="150" cy="170" r="16" fill="#ffb238"/>
+</svg>

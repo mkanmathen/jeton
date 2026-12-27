@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 250" role="img" aria-label="Platformdan platforma yukarı zıplayan turuncu top">
+<rect width="400" height="250" fill="#0b0a1f"/>
+<g stroke="#2d2a6b"><path d="M0 50h400M0 110h400M0 170h400M0 230h400"/></g>
+<g fill="#4fd8ff"><rect x="40" y="205" width="90" height="10"/><rect x="250" y="150" width="90" height="10"/><rect x="60" y="45" width="90" height="10"/></g>
+<rect x="140" y="100" width="90" height="10" fill="#8f6bff"/>
+<g fill="#a9a4d6"><rect x="270" y="40" width="26" height="10"/><rect x="301" y="40" width="26" height="10"/><rect x="332" y="40" width="28" height="10"/></g>
+<rect x="150" y="205" width="80" height="10" fill="#5dfc9b"/><rect x="178" y="195" width="24" height="5" fill="#ffe066"/>
+<path d="M85 195q40-150 90-100" fill="none" stroke="#ffb238" stroke-width="3" stroke-dasharray="5 9" opacity=".6"/>
+<circle cx="188" cy="78" r="15" fill="#ffb238"/>
+</svg>

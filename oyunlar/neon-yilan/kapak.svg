@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 250" role="img" aria-label="Izgaralı alanda altın yeme doğru kıvrılan turuncu yılan">
+<rect width="400" height="250" fill="#0b0a1f"/>
+<rect x="50" y="25" width="300" height="200" fill="#1a1750" opacity=".4"/>
+<g stroke="#2d2a6b"><path d="M100 25v200M150 25v200M200 25v200M250 25v200M300 25v200M50 75h300M50 125h300M50 175h300"/></g>
+<rect x="50" y="25" width="300" height="200" fill="none" stroke="#4fd8ff" stroke-width="3"/>
+<g fill="#ff6a3d"><rect x="104" y="179" width="42" height="42" opacity=".6"/><rect x="104" y="129" width="42" height="42" opacity=".7"/><rect x="104" y="79" width="42" height="42" opacity=".8"/><rect x="154" y="79" width="42" height="42" opacity=".9"/><rect x="204" y="79" width="42" height="42"/></g>
+<rect x="254" y="79" width="42" height="42" fill="#ffb238"/>
+<circle cx="325" cy="100" r="14" fill="#ffe066"/>
+<path d="M225 136l14 14-14 14-14-14z" fill="#5dfc9b"/>
+</svg>

@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Renk nişanı · Jeton</title>
+<meta name="description" content="Topun rengini değiştir, inen blokları kendi renkleriyle vur. Tarayıcıda oynanan ücretsiz renk ve refleks oyunu.">
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../ortak/jeton.css">
+</head>
+<body>
+<script src="../../ortak/jeton.js"></script>
+<script>
+(function () {
+  'use strict';
+  var C = Jeton.colors, PAL = [C.neon, C.gold, C.green, C.violet];
+  // block.y is its top edge measured from the top of the field; block.m is its speed multiplier
+  var col, colour, nColours, blocks, shots, sparks, spawnT, fireT, cleared;
+
+  function lay(api) {
+    var n = api.width < 520 ? 3 : 4, fw = Math.max(120, Math.min(api.width - 24, 520)), top = 96, base = Math.max(top + 120, api.height - 92);
+    return { n: n, fw: fw, x0: (api.width - fw) / 2, cw: fw / n, top: top, base: base, fh: base - top, bh: api.clamp((base - top) * 0.07, 22, 34) };
+  }
+  function burst(x, y, color, n) {
+    for (var i = 0; i < n && sparks.length < 60; i++) {
+      var a = Math.random() * 6.283, v = 60 + Math.random() * 160;
+      sparks.push({ x: x, y: y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0.4, c: color });
+    }
+  }
+  function lowest(c) {
+    var best = null;
+    for (var i = 0; i < blocks.length; i++) if (blocks[i].col === c && (!best || blocks[i].y > best.y)) best = blocks[i];
+    return best;
+  }
+  function highest(c) {
+    var best = null;
+    for (var i = 0; i < blocks.length; i++) if (blocks[i].col === c && (!best || blocks[i].y < best.y)) best = blocks[i];
+    return best;
+  }
+  function cycle(api) { colour = (colour + 1) % nColours; api.sfx.tick(); }
+  function fire(api) {
+    if (fireT > 0 || shots.length > 6) return;
+    var L = lay(api); fireT = 0.14;
+    shots.push({ col: col, y: L.base + 10, c: colour }); api.sfx.shoot();
+  }
+  function spawn(api, L) {
+    var start = Math.floor(Math.random() * L.n);
+    for (var i = 0; i < L.n; i++) {               // first column with room at the top
+      var c = (start + i) % L.n, top = highest(c);
+      if (!top || top.y > L.bh + 10) { blocks.push({ col: c, y: -L.bh, c: Math.floor(Math.random() * nColours), m: 1, hitT: 0 }); return; }
+    }
+  }
+  // dots make the colours readable without relying on hue
+  function pips(g, x, y, n, color) {
+    g.fillStyle = color;
+    for (var i = 0; i <= n; i++) { g.beginPath(); g.arc(x + (i - n / 2) * 9, y, 2.6, 0, 6.283); g.fill(); }
+  }
+
+  Jeton.game({
+    id: 'renk-nisani',
+    title: 'Renk nişanı',
+    description: 'Blokları kendi renkleriyle vur. Yanlış renk bloğu hızlandırır; yere inen ilk blok oyunu bitirir.',
+    controls: ['<b>Sütuna dokun:</b> top oraya geçer ve ateş eder', '<b>Topa dokun</b> ya da <b>Boşluk / yukarı ok:</b> rengi değiştirir', '<b>Sol / sağ ok</b> sütun seçer, <b>aşağı ok / Enter</b> ateş eder'],
+    stats: [{ id: 'blok', label: 'Blok' }],
+    music: { preset: 0, bpm: 108 },
+
+    reset: function (api) {
+      col = 1; colour = 0; nColours = 3; blocks = []; shots = []; sparks = [];
+      spawnT = 0.8; fireT = 0; cleared = 0;
+      api.setStat('blok', 0);
+    },
+    onKey: function (key, api) {
+      var L = lay(api);
+      if (key === 'ArrowLeft' || key === 'a') { if (col > 0) { col--; api.sfx.tick(); } }
+      else if (key === 'ArrowRight' || key === 'd') { if (col < L.n - 1) { col++; api.sfx.tick(); } }
+      else if (key === 'space' || key === 'ArrowUp' || key === 'w') cycle(api);
+      else if (key === 'ArrowDown' || key === 'Enter' || key === 's') fire(api);
+    },
+    onPointerDown: function (api) {
+      var L = lay(api), c = api.clamp(Math.floor((api.pointer.x - L.x0) / L.cw), 0, L.n - 1);
+      if (api.pointer.y > L.base) { if (c === col) cycle(api); else { col = c; api.sfx.tick(); } }
+      else { col = c; fire(api); }
+    },
+
+    update: function (dt, api) {
+      var k = api.intensity = Math.min(1, api.time / 100), L = lay(api), i;
+      var fall = L.fh / (15 - 9.5 * k);             // pixels per second for an untouched block
+      if (api.time > 45) nColours = 4;
+      col = api.clamp(col, 0, L.n - 1);
+      fireT = Math.max(0, fireT - dt);
+
+      spawnT -= dt;
+      if (spawnT <= 0) { spawnT = 2.3 - 1.4 * k; spawn(api, L); }
+
+      for (i = blocks.length - 1; i >= 0; i--) {
+        var b = blocks[i];
+        if (b.col >= L.n) { blocks.splice(i, 1); continue; }    // the screen got narrower
+        b.y += fall * b.m * dt; b.hitT = Math.max(0, b.hitT - dt);
+        if (b.y + L.bh >= L.fh) { b.y = L.fh - L.bh; b.hitT = 9; api.gameOver({ title: 'Blok yere indi!', text: cleared + ' blok vurdun.' }); return; }
+      }
+      for (i = shots.length - 1; i >= 0; i--) {
+        var s = shots[i]; s.y -= 1500 * dt;
+        var t = lowest(s.col);
+        if (t && t.y >= 0 && s.y <= L.top + t.y + L.bh) {   // blocks still sliding in cannot be hit
+          shots.splice(i, 1);
+          var x = L.x0 + (t.col + 0.5) * L.cw, y = L.top + t.y + L.bh / 2;
+          if (t.c === s.c) {
+            blocks.splice(blocks.indexOf(t), 1); cleared++; api.setStat('blok', cleared);
+            api.addScore(10); api.sfx.hit(); burst(x, y, PAL[t.c], 10);
+          } else { t.m = Math.min(4, t.m * 1.7); t.hitT = 0.3; api.sfx.wrong(); }
+        } else if (s.y < L.top - 30) shots.splice(i, 1);
+      }
+      for (i = sparks.length - 1; i >= 0; i--) {
+        var p = sparks[i]; p.t -= dt; p.x += p.vx * dt; p.y += p.vy * dt;
+        if (p.t <= 0) sparks.splice(i, 1);
+      }
+    },
+
+    draw: function (api) {
+      var g = api.ctx, w = api.width, h = api.height, L = lay(api), i, x;
+      g.fillStyle = C.void; g.fillRect(0, 0, w, h);
+      var cur = Math.min(col, L.n - 1);
+      g.fillStyle = C.wall; g.globalAlpha = 0.45; g.fillRect(L.x0 + cur * L.cw, L.top, L.cw, L.fh); g.globalAlpha = 1;
+      g.strokeStyle = C.line; g.lineWidth = 1;
+      for (i = 0; i <= L.n; i++) { x = L.x0 + i * L.cw; g.beginPath(); g.moveTo(x, L.top); g.lineTo(x, h); g.stroke(); }
+      g.strokeStyle = C.danger; g.lineWidth = 2;
+      g.beginPath(); g.moveTo(L.x0, L.base); g.lineTo(L.x0 + L.fw, L.base); g.stroke();
+
+      for (i = 0; i < blocks.length; i++) {
+        var b = blocks[i]; if (b.col >= L.n) continue;
+        var bx = L.x0 + b.col * L.cw + 5, by = L.top + b.y, top = Math.max(by, L.top);
+        if (by + L.bh <= L.top) continue;
+        g.fillStyle = b.hitT > 0 ? C.danger : PAL[b.c];
+        g.fillRect(bx, top, L.cw - 10, by + L.bh - top);
+        if (by >= L.top) pips(g, L.x0 + (b.col + 0.5) * L.cw, by + L.bh / 2, b.c, C.void);
+        if (b.m > 1) { g.strokeStyle = C.danger; g.lineWidth = 2; g.strokeRect(bx, top, L.cw - 10, by + L.bh - top); }
+      }
+      for (i = 0; i < shots.length; i++) {
+        g.fillStyle = PAL[shots[i].c]; g.fillRect(L.x0 + (shots[i].col + 0.5) * L.cw - 3, shots[i].y - 12, 6, 24);
+      }
+      for (i = 0; i < sparks.length; i++) {
+        var p = sparks[i]; g.globalAlpha = Math.max(0, p.t / 0.4); g.fillStyle = p.c; g.fillRect(p.x - 2.5, p.y - 2.5, 5, 5);
+      }
+      g.globalAlpha = 1;
+
+      // cannon: orange base, barrel and ring in the current colour
+      x = L.x0 + (cur + 0.5) * L.cw; var y = L.base + 52;
+      g.fillStyle = PAL[colour]; g.shadowColor = PAL[colour]; g.shadowBlur = 14;
+      g.fillRect(x - 6, y - 36, 12, 30);
+      g.beginPath(); g.arc(x, y, 20, 0, 6.283); g.fill();
+      g.shadowBlur = 0;
+      g.strokeStyle = C.orange; g.lineWidth = 4; g.beginPath(); g.arc(x, y, 24, 0.5, Math.PI - 0.5); g.stroke();
+      pips(g, x, y, colour, C.void);
+    }
+  });
+})();
+</script>
+</body>
+</html>

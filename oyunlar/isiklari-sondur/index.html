@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Işıkları söndür · Jeton</title>
+<meta name="description" content="Bastığın ışık ve dört komşusu yanıp söner; hepsini söndür. Tarayıcıda oynanan ücretsiz bulmaca oyunu.">
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../ortak/jeton.css">
+</head>
+<body>
+<script src="../../ortak/jeton.js"></script>
+<script>
+(function () {
+  'use strict';
+  var C = Jeton.colors;
+  var n = 3, lit = [], pop = [], boards, timeLeft, lastSec, doneT, cx, cy, kb;
+
+  function toggle(c, r) { if (c >= 0 && r >= 0 && c < n && r < n) { lit[r * n + c] = !lit[r * n + c]; pop[r * n + c] = 1; } }
+  function pressCell(c, r) { toggle(c, r); toggle(c - 1, r); toggle(c + 1, r); toggle(c, r - 1); toggle(c, r + 1); }
+  function anyLit() { for (var i = 0; i < lit.length; i++) if (lit[i]) return true; return false; }
+  // built by pressing random distinct cells on a dark board, so pressing them again always solves it
+  function newBoard() {
+    n = Math.min(5, 3 + Math.floor(boards / 3));
+    var k = Math.min(n * n - 1, 12, 2 + boards), guard = 0;
+    do {
+      lit = []; pop = [];
+      var order = [], i, j, t;
+      for (i = 0; i < n * n; i++) { lit.push(false); pop.push(0); order.push(i); }
+      for (i = order.length - 1; i > 0; i--) { j = Math.floor(Math.random() * (i + 1)); t = order[i]; order[i] = order[j]; order[j] = t; }
+      for (i = 0; i < k; i++) pressCell(order[i] % n, Math.floor(order[i] / n));
+    } while (!anyLit() && guard++ < 50);
+    for (var p = 0; p < pop.length; p++) pop[p] = 0;
+  }
+  function layout(api) {
+    var cell = Math.max(8, Math.floor(Math.min((api.width - 24) / n, (api.height - 114) / n, 120)));
+    return { cell: cell, x0: (api.width - n * cell) / 2, y0: 90 + (api.height - 114 - n * cell) / 2 + 4 };
+  }
+  function act(c, r, api) {
+    if (doneT > 0 || c < 0 || r < 0 || c >= n || r >= n) return;
+    pressCell(c, r); api.sfx.bounce();
+    if (!anyLit()) {
+      api.addScore(n * n * 5 + Math.min(12, 2 + boards) * 10);
+      timeLeft = Math.min(120, timeLeft + Math.max(8, 18 - boards));
+      doneT = 0.8; api.sfx.win();
+    }
+  }
+  function rr(g, x, y, w, h, r) {
+    g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r);
+    g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath();
+  }
+
+  Jeton.game({
+    id: 'isiklari-sondur',
+    title: 'Işıkları söndür',
+    description: 'Bir ışığa basınca kendisi ve dört komşusu yanar ya da söner. Hepsini söndür; tahtalar gittikçe zorlaşır.',
+    controls: ['<b>Tıkla ya da dokun</b> ışığa basar', '<b>Ok tuşları</b> imleci gezdirir, <b>Boşluk / Enter</b> basar'],
+    stats: [{ id: 'sure', label: 'Süre' }, { id: 'tahta', label: 'Tahta' }],
+    music: { preset: 4, bpm: 100 },
+
+    reset: function (api) {
+      boards = 0; timeLeft = 60; lastSec = -1; doneT = 0; cx = 1; cy = 1; kb = false;
+      newBoard();
+      api.setStat('sure', 60); api.setStat('tahta', 1);
+    },
+    onPointerDown: function (api) {
+      var L = layout(api);
+      kb = false;
+      act(Math.floor((api.pointer.x - L.x0) / L.cell), Math.floor((api.pointer.y - L.y0) / L.cell), api);
+    },
+    onKey: function (key, api) {
+      if (key === 'ArrowLeft') cx--; else if (key === 'ArrowRight') cx++; else if (key === 'ArrowUp') cy--; else if (key === 'ArrowDown') cy++;
+      else if (key === 'space' || key === 'Enter') act(cx, cy, api);
+      else return;
+      kb = true; cx = api.clamp(cx, 0, n - 1); cy = api.clamp(cy, 0, n - 1);
+    },
+
+    update: function (dt, api) {
+      for (var i = 0; i < pop.length; i++) pop[i] = Math.max(0, pop[i] - dt * 5);
+      api.intensity = Math.min(1, boards / 10);
+      if (doneT > 0) {
+        doneT -= dt;
+        if (doneT <= 0) { boards++; newBoard(); cx = Math.min(cx, n - 1); cy = Math.min(cy, n - 1); api.setStat('tahta', boards + 1); }
+        return;
+      }
+      timeLeft -= dt;
+      var s = Math.max(0, Math.ceil(timeLeft));
+      if (s !== lastSec) { lastSec = s; api.setStat('sure', s); if (s <= 5 && s > 0) api.sfx.tick(); }
+      if (timeLeft <= 0) api.gameOver({ title: 'Süre doldu', text: boards + ' tahta söndürdün.' });
+    },
+
+    draw: function (api) {
+      var g = api.ctx, L = layout(api), cell = L.cell, i;
+      g.fillStyle = C.void; g.fillRect(0, 0, api.width, api.height);
+      for (i = 0; i < lit.length; i++) {
+        var x = L.x0 + (i % n) * cell, y = L.y0 + Math.floor(i / n) * cell;
+        var pad = Math.max(3, cell * 0.07) - (api.reduceMotion ? 0 : pop[i] * cell * 0.04), s = cell - pad * 2;
+        rr(g, x + pad, y + pad, s, s, Math.min(12, s * 0.18));
+        if (lit[i]) { g.shadowColor = C.gold; g.shadowBlur = 18; g.fillStyle = C.gold; g.fill(); g.shadowBlur = 0; }
+        else { g.fillStyle = C.wall; g.fill(); g.lineWidth = 2; g.strokeStyle = doneT > 0 ? C.green : C.line; g.stroke(); }
+      }
+      if (kb) {
+        g.strokeStyle = C.neon; g.lineWidth = 3;
+        rr(g, L.x0 + cx * cell + 1, L.y0 + cy * cell + 1, cell - 2, cell - 2, 12); g.stroke();
+      }
+    }
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kaydırmaca · Jeton</title>
+<meta name="description" content="Numaralı taşları boşluğa kaydırarak sıraya diz. Tarayıcıda oynanan ücretsiz bulmaca oyunu.">
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../ortak/jeton.css">
+</head>
+<body>
+<script src="../../ortak/jeton.js"></script>
+<script>
+(function () {
+  'use strict';
+  var C = Jeton.colors;
+  var n = 3, tiles = [], gap = 0, off = {}, boards, timeLeft, lastSec, doneT;
+
+  function solved() { for (var i = 0; i < n * n - 1; i++) if (tiles[i] !== i + 1) return false; return true; }
+  function neighbours(i) {
+    var c = i % n, r = Math.floor(i / n), out = [];
+    if (c > 0) out.push(i - 1); if (c < n - 1) out.push(i + 1); if (r > 0) out.push(i - n); if (r < n - 1) out.push(i + n);
+    return out;
+  }
+  // moves the tile at j into the gap (j must touch the gap); the offset animates the slide
+  function slide(j, animate) {
+    var v = tiles[j];
+    if (animate) off[v] = { x: (j % n) - (gap % n), y: Math.floor(j / n) - Math.floor(gap / n) };
+    tiles[gap] = v; tiles[j] = 0; gap = j;
+  }
+  function newBoard() {
+    n = Math.min(5, 3 + Math.floor(boards / 2));
+    tiles = []; for (var i = 1; i < n * n; i++) tiles.push(i);
+    tiles.push(0); gap = n * n - 1; off = {};
+    // shuffling with legal moves keeps the board solvable; never step straight back
+    var k = Math.min(120, 8 + boards * 6), prev = -1, guard = 0;
+    while ((k > 0 || solved()) && guard++ < 3000) {
+      var opts = neighbours(gap).filter(function (j) { return j !== prev; });
+      var j = opts[Math.floor(Math.random() * opts.length)];
+      prev = gap; slide(j, false); k--;
+    }
+  }
+  function layout(api) {
+    var cell = Math.max(8, Math.floor(Math.min((api.width - 24) / n, (api.height - 114) / n, 130)));
+    return { cell: cell, x0: (api.width - n * cell) / 2, y0: 90 + (api.height - 114 - n * cell) / 2 + 4 };
+  }
+  // j: a cell in the same row or column as the gap; everything between slides along
+  function push(j, api) {
+    if (doneT > 0 || j < 0 || j >= n * n || j === gap) return;
+    var sameRow = Math.floor(j / n) === Math.floor(gap / n), sameCol = j % n === gap % n;
+    if (!sameRow && !sameCol) { api.sfx.tick(); return; }
+    var step = sameRow ? (j > gap ? 1 : -1) : (j > gap ? n : -n);
+    while (gap !== j) slide(gap + step, true);
+    api.sfx.bounce();
+    if (solved()) {
+      api.addScore(n * n * 10); timeLeft = Math.min(150, timeLeft + 20 + 4 * boards);
+      doneT = 0.9; api.sfx.win();
+    }
+  }
+  function rr(g, x, y, w, h, r) {
+    g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r);
+    g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath();
+  }
+
+  Jeton.game({
+    id: 'kaydirmaca',
+    title: 'Kaydırmaca',
+    description: 'Taşları boşluğa kaydırarak 1’den başlayıp sıraya diz, boşluk sağ altta kalsın. Her iki tahtada bir alan büyür.',
+    controls: ['<b>Tıkla ya da dokun</b> boşlukla aynı sıradaki taşı kaydırır', '<b>Ok tuşları</b> boşluğun yanındaki taşı o yöne iter'],
+    stats: [{ id: 'sure', label: 'Süre' }, { id: 'tahta', label: 'Tahta' }],
+    music: { preset: 4, bpm: 100 },
+
+    reset: function (api) {
+      boards = 0; timeLeft = 60; lastSec = -1; doneT = 0;
+      newBoard();
+      api.setStat('sure', 60); api.setStat('tahta', 1);
+    },
+    onPointerDown: function (api) {
+      var L = layout(api), c = Math.floor((api.pointer.x - L.x0) / L.cell), r = Math.floor((api.pointer.y - L.y0) / L.cell);
+      if (c < 0 || r < 0 || c >= n || r >= n) return;
+      push(r * n + c, api);
+    },
+    onKey: function (key, api) {
+      var c = gap % n, r = Math.floor(gap / n);
+      if (key === 'ArrowLeft' && c < n - 1) push(gap + 1, api);
+      else if (key === 'ArrowRight' && c > 0) push(gap - 1, api);
+      else if (key === 'ArrowUp' && r < n - 1) push(gap + n, api);
+      else if (key === 'ArrowDown' && r > 0) push(gap - n, api);
+    },
+
+    update: function (dt, api) {
+      var v, o, step = dt * (api.reduceMotion ? 200 : 14);
+      for (v in off) {
+        o = off[v];
+        o.x = o.x > 0 ? Math.max(0, o.x - step) : Math.min(0, o.x + step);
+        o.y = o.y > 0 ? Math.max(0, o.y - step) : Math.min(0, o.y + step);
+        if (!o.x && !o.y) delete off[v];
+      }
+      api.intensity = Math.min(1, boards / 6);
+      if (doneT > 0) {
+        doneT -= dt;
+        if (doneT <= 0) { boards++; newBoard(); api.setStat('tahta', boards + 1); }
+        return;
+      }
+      timeLeft -= dt;
+      var s = Math.max(0, Math.ceil(timeLeft));
+      if (s !== lastSec) { lastSec = s; api.setStat('sure', s); if (s <= 5 && s > 0) api.sfx.tick(); }
+      if (timeLeft <= 0) api.gameOver({ title: 'Süre doldu', text: boards + ' tahta çözdün.' });
+    },
+
+    draw: function (api) {
+      var g = api.ctx, L = layout(api), cell = L.cell, pad = Math.max(2, cell * 0.04), i;
+      g.fillStyle = C.void; g.fillRect(0, 0, api.width, api.height);
+      rr(g, L.x0 - 6, L.y0 - 6, n * cell + 12, n * cell + 12, 12);
+      g.fillStyle = C.void; g.fill(); g.lineWidth = 2; g.strokeStyle = doneT > 0 ? C.green : C.line; g.stroke();
+      g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.font = 'italic 700 ' + Math.round(cell * 0.46) + 'px "Barlow Condensed", sans-serif';
+      for (i = 0; i < tiles.length; i++) {
+        var v = tiles[i]; if (!v) continue;
+        var o = off[v], x = L.x0 + (i % n + (o ? o.x : 0)) * cell, y = L.y0 + (Math.floor(i / n) + (o ? o.y : 0)) * cell;
+        var home = v === i + 1;
+        rr(g, x + pad, y + pad, cell - pad * 2, cell - pad * 2, Math.min(10, cell * 0.16));
+        g.fillStyle = C.wall; g.fill();
+        g.lineWidth = 2; g.strokeStyle = home ? C.green : C.neon; g.stroke();
+        g.fillStyle = home ? C.green : C.ink;
+        g.fillText(String(v), x + cell / 2, y + cell / 2 + 1);
+      }
+    }
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Renk kapısı · Jeton</title>
+<meta name="description" content="Düşen topun rengini değiştir, yalnızca kendi renginden geç. Tarayıcıda oynanan ücretsiz refleks oyunu.">
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../ortak/jeton.css">
+</head>
+<body>
+<script src="../../ortak/jeton.js"></script>
+<script>
+(function () {
+  'use strict';
+  var C = Jeton.colors, COLS = [C.neon, C.gold, C.violet], R = 11, TH = 14;
+  // bx: ball x in pixels from the shaft centre; bars slide by `off`, a fraction of the shaft width
+  var bx, col, bars, scroll, passed, dragX, dragMoved, downAt;
+
+  function shaft(api) { return Math.min(api.width, 520); }
+  function ballY(api) { return 90 + (api.height - 90) * 0.3; }
+  function level(api) { return api.time / 100; }
+  function gap(api) { return 300 - 110 * Math.min(1, level(api)); }
+  function mod(a, n) { return ((a % n) + n) % n; }
+
+  function addBar(api, y) {
+    var l = level(api), perm = [0, 1, 2], i, j, t;
+    for (i = 2; i > 0; i--) { j = Math.floor(Math.random() * (i + 1)); t = perm[i]; perm[i] = perm[j]; perm[j] = t; }
+    bars.push({ y: y, off: Math.random(), v: (Math.random() < 0.5 ? -1 : 1) * (0.06 + 0.25 * Math.min(1.6, l)), perm: perm, done: false });
+  }
+  // colour index of a bar at xRel (0..shaft width)
+  function colourAt(bar, xRel, pw) { return bar.perm[Math.floor(mod(xRel - bar.off * pw, pw) / (pw / 3)) % 3]; }
+  function cycle(api) { col = (col + 1) % 3; api.sfx.tick(); }
+
+  Jeton.game({
+    id: 'renk-kapisi',
+    title: 'Renk kapısı',
+    description: 'Top yalnızca kendi rengindeki kapıdan geçer. Rengini değiştir, doğru parçaya kay.',
+    controls: ['<b>Fare ya da parmak</b> topu sağa sola taşır', '<b>Tık, dokunuş ya da Boşluk</b> topun rengini değiştirir', '<b>Ok tuşları</b> klavyeyle oynamak için'],
+    stats: [{ id: 'kapi', label: 'Kapı' }],
+    music: { preset: 2, bpm: 106 },
+
+    reset: function (api) {
+      bx = 0; col = 0; scroll = 0; passed = 0; dragX = 0; dragMoved = 0; downAt = 0;
+      bars = []; addBar(api, ballY(api) + 380);
+      bars[0].v = 0.05; bars[0].off = 0; bars[0].perm = [1, 0, 2];   // the first gate is slow and already matches the ball
+      api.setStat('kapi', 0);
+    },
+    onKey: function (key, api) { if (key === 'space' || key === 'ArrowUp' || key === 'Enter') cycle(api); },
+    // mouse: the ball follows the pointer and a click cycles. touch: drag moves, a short tap cycles
+    onPointerDown: function (api) {
+      if (api.pointer.type === 'mouse') { bx = api.pointer.x - api.width / 2; cycle(api); }
+      else { dragX = api.pointer.x; dragMoved = 0; downAt = api.time; }
+    },
+    onPointerMove: function (api) {
+      if (api.pointer.type === 'mouse') bx = api.pointer.x - api.width / 2;
+      else if (api.pointer.down) { bx += api.pointer.x - dragX; dragMoved += Math.abs(api.pointer.x - dragX); dragX = api.pointer.x; }
+    },
+    onPointerUp: function (api) {
+      if (api.pointer.type !== 'mouse' && dragMoved < 12 && api.time - downAt < 0.35) cycle(api);
+    },
+
+    update: function (dt, api) {
+      var h = api.height, pw = shaft(api), by = ballY(api), l = level(api), i, b;
+      api.intensity = Math.min(1, l);
+      var speed = 110 + 170 * Math.min(1, l) + 120 * api.clamp(l - 1, 0, 1.5);
+      scroll += speed * dt;
+      bx = api.clamp(bx + api.axisX() * 430 * dt, -pw / 2 + R, pw / 2 - R);
+
+      while (bars.length === 0 || bars[bars.length - 1].y < h + 60) addBar(api, bars.length ? bars[bars.length - 1].y + gap(api) : h + 60);
+      for (i = bars.length - 1; i >= 0; i--) {
+        b = bars[i]; b.y -= speed * dt; b.off = mod(b.off + b.v * dt, 1);
+        if (b.y < 60) { bars.splice(i, 1); continue; }
+        if (b.done) continue;
+        if (b.y - TH / 2 < by + R && b.y + TH / 2 > by - R) {
+          var x = bx + pw / 2;      // both shoulders of the ball must be on its own colour
+          if (colourAt(b, x - R * 0.5, pw) !== col || colourAt(b, x + R * 0.5, pw) !== col) {
+            api.gameOver({ title: 'Yanlış renk!', text: passed + ' kapıdan geçtin.' }); return;
+          }
+        } else if (b.y + TH / 2 <= by - R) {
+          b.done = true; passed++; api.setStat('kapi', passed); api.addScore(10 + Math.floor(passed / 10)); api.sfx.pass();
+        }
+      }
+    },
+
+    draw: function (api) {
+      var g = api.ctx, w = api.width, h = api.height, pw = shaft(api), left = (w - pw) / 2, by = ballY(api), i, k, y;
+      g.fillStyle = C.void; g.fillRect(0, 0, w, h);
+      // shaft walls with ticks that scroll up, so the ball reads as falling
+      g.fillStyle = C.wall; g.fillRect(left - 6, 0, 6, h); g.fillRect(left + pw, 0, 6, h);
+      g.strokeStyle = C.line; g.lineWidth = 2; g.beginPath();
+      for (y = -(scroll % 60); y < h; y += 60) {
+        g.moveTo(left, y); g.lineTo(left + 14, y); g.moveTo(left + pw, y); g.lineTo(left + pw - 14, y);
+      }
+      g.stroke();
+
+      var seg = pw / 3;
+      for (i = 0; i < bars.length; i++) {
+        var b = bars[i]; if (b.y > h + TH) continue;
+        g.globalAlpha = b.done ? 0.35 : 1;
+        for (k = -3; k < 3; k++) {
+          var x0 = b.off * pw + k * seg, x1 = x0 + seg;
+          x0 = Math.max(0, x0) + 2; x1 = Math.min(pw, x1) - 2;
+          if (x1 <= x0) continue;
+          g.fillStyle = COLS[b.perm[mod(k, 3)]];
+          g.fillRect(left + x0, b.y - TH / 2, x1 - x0, TH);
+        }
+      }
+      g.globalAlpha = 1;
+
+      // ball: a short trail above it, and a dot showing the next colour
+      var x = w / 2 + bx, mine = api.state === 'over' ? C.danger : COLS[col];
+      g.strokeStyle = mine; g.globalAlpha = 0.35; g.lineWidth = R; g.lineCap = 'round';
+      g.beginPath(); g.moveTo(x, by - R); g.lineTo(x, by - R - 26); g.stroke(); g.globalAlpha = 1;
+      g.shadowColor = mine; g.shadowBlur = 14; g.fillStyle = mine;
+      g.beginPath(); g.arc(x, by, R, 0, 6.283); g.fill(); g.shadowBlur = 0;
+      g.strokeStyle = C.ink; g.lineWidth = 2; g.beginPath(); g.arc(x, by, R, 0, 6.283); g.stroke();
+      g.fillStyle = COLS[(col + 1) % 3]; g.beginPath(); g.arc(x + R + 10, by - R - 2, 4, 0, 6.283); g.fill();
+    }
+  });
+})();
+</script>
+</body>
+</html>

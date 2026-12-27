@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 250" role="img" aria-label="Üç renkli çubukların arasından düşen mavi top">
+<rect width="400" height="250" fill="#0b0a1f"/>
+<path d="M84 0h8v250h-8zM308 0h8v250h-8z" fill="#1a1750"/>
+<g stroke="#2d2a6b" stroke-width="2"><path d="M92 40h14M92 100h14M92 160h14M92 220h14M308 40h-14M308 100h-14M308 160h-14M308 220h-14"/></g>
+<g opacity=".35"><path d="M94 30h50v12H94z" fill="#8f6bff"/><path d="M148 30h68v12h-68z" fill="#4fd8ff"/><path d="M220 30h68v12h-68z" fill="#ffe066"/><path d="M292 30h14v12h-14z" fill="#8f6bff"/></g>
+<path d="M94 150h30v14H94z" fill="#ffe066"/><path d="M128 150h68v14h-68z" fill="#8f6bff"/><path d="M200 150h68v14h-68z" fill="#4fd8ff"/><path d="M272 150h34v14h-34z" fill="#ffe066"/>
+<path d="M94 222h58v14H94z" fill="#4fd8ff"/><path d="M156 222h68v14h-68z" fill="#ffe066"/><path d="M228 222h68v14h-68z" fill="#8f6bff"/><path d="M300 222h6v14h-6z" fill="#4fd8ff"/>
+<path d="M232 52v34" stroke="#4fd8ff" stroke-width="12" stroke-linecap="round" opacity=".35"/>
+<circle cx="232" cy="104" r="14" fill="#4fd8ff" stroke="#f3f0ff" stroke-width="3"/>
+<circle cx="256" cy="86" r="5" fill="#ffe066"/>
+</svg>

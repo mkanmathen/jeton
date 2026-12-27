@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tam isabet · Jeton</title>
+<meta name="description" content="Dönen ibreyi altın yayın üstünde durdur. Tarayıcıda oynanan ücretsiz tek tuşlu zamanlama oyunu.">
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../ortak/jeton.css">
+</head>
+<body>
+<script src="../../ortak/jeton.js"></script>
+<script>
+(function () {
+  'use strict';
+  var C = Jeton.colors, TAU = Math.PI * 2, CENTRE = 0.22;   // CENTRE: share of the arc that counts as dead centre
+  var ang, dir, speed, arcC, arcHalf, lives, hits, limit, left, msg, msgT, msgCol, pulse;
+
+  // signed shortest angle from b to a
+  function diff(a, b) { var d = (a - b) % TAU; if (d > Math.PI) d -= TAU; if (d < -Math.PI) d += TAU; return d; }
+  // the new arc is placed ahead of the needle, far enough to leave time to react
+  function moveArc(api) { arcC = (ang + dir * api.rnd(Math.max(1.6, speed * 0.45), 4.4) + TAU * 2) % TAU; }
+  function say(text, col) { msg = text; msgCol = col; msgT = 1.1; }
+
+  function loseLife(api, text) {
+    lives--; api.setStat('can', lives); say(text, C.danger); left = limit;
+    if (lives <= 0) { api.gameOver({ title: 'Canın bitti!', text: hits + ' isabet yaptın.' }); return; }
+    api.sfx.wrong(); api.flash();
+  }
+
+  function stop(api) {
+    var d = Math.abs(diff(ang, arcC));
+    if (d > arcHalf) { loseLife(api, 'Iskaladın'); return; }
+    var centre = d <= arcHalf * CENTRE, pts = 10 + Math.floor(hits / 5) * 2;
+    hits++; pulse = 0.25;
+    api.addScore(centre ? pts * 2 : pts);
+    if (centre) { say('Tam isabet! ×2', C.gold); api.sfx.pick(); } else { say('İsabet', C.neon); api.sfx.bounce(); }
+    dir = -dir;
+    speed = Math.min(6.5, speed + 0.14);
+    arcHalf = Math.max(0.11, arcHalf * 0.95);
+    limit = Math.max(2.6, limit - 0.08); left = limit;
+    moveArc(api);
+  }
+
+  Jeton.game({
+    id: 'tam-isabet',
+    title: 'Tam isabet',
+    description: 'İbreyi altın yayın üstünde durdur. Her isabette ibre hızlanır, yay küçülür.',
+    controls: ['<b>Tık, dokunuş ya da Boşluk</b> ibreyi durdurur', 'Yayın <b>tam ortası</b> iki kat puan verir'],
+    stats: [{ id: 'can', label: 'Can' }],
+    music: { preset: 0, bpm: 104 },
+
+    reset: function (api) {
+      ang = -Math.PI / 2; dir = 1; speed = 1.8; arcHalf = 0.42; arcC = 1.4;
+      lives = 3; hits = 0; limit = 6; left = limit; msg = ''; msgT = 0; msgCol = C.ink; pulse = 0;
+      api.setStat('can', lives);
+    },
+    onKey: function (key, api) { if (key === 'space' || key === 'ArrowUp' || key === 'Enter') stop(api); },
+    onPointerDown: function (api) { stop(api); },
+
+    idle: function (dt) { ang = (ang + dt) % TAU; },
+
+    update: function (dt, api) {
+      api.intensity = Math.min(1, hits / 40);
+      ang = (ang + dir * speed * dt + TAU) % TAU;
+      if (msgT > 0) msgT -= dt;
+      if (pulse > 0) pulse -= dt;
+      left -= dt;                       // waiting too long also costs a life
+      if (left <= 0) loseLife(api, 'Süre doldu');
+    },
+
+    draw: function (api) {
+      var g = api.ctx, w = api.width, h = api.height, i, a;
+      var cx = w / 2, cy = 90 + (h - 90) / 2;
+      var R = Math.max(40, Math.min(w * 0.4, (h - 130) * 0.42, 250)), lw = Math.max(8, R * 0.14);
+      g.fillStyle = C.void; g.fillRect(0, 0, w, h);
+
+      // dial
+      g.lineCap = 'butt';
+      g.strokeStyle = C.wall; g.lineWidth = lw; g.beginPath(); g.arc(cx, cy, R, 0, TAU); g.stroke();
+      g.strokeStyle = C.line; g.lineWidth = 2;
+      for (i = 0; i < 24; i++) {
+        a = i / 24 * TAU;
+        g.beginPath(); g.moveTo(cx + Math.cos(a) * (R - lw / 2), cy + Math.sin(a) * (R - lw / 2));
+        g.lineTo(cx + Math.cos(a) * (R + lw / 2), cy + Math.sin(a) * (R + lw / 2)); g.stroke();
+      }
+
+      // target arc with its bright centre
+      g.shadowColor = C.gold; g.shadowBlur = 14;
+      g.strokeStyle = C.gold; g.lineWidth = lw; g.beginPath(); g.arc(cx, cy, R, arcC - arcHalf, arcC + arcHalf); g.stroke();
+      g.shadowBlur = 0;
+      g.strokeStyle = C.ink; g.beginPath(); g.arc(cx, cy, R, arcC - arcHalf * CENTRE, arcC + arcHalf * CENTRE); g.stroke();
+
+      // time left for this target
+      var frac = api.clamp(left / limit, 0, 1);
+      g.strokeStyle = frac < 0.3 ? C.danger : C.neon; g.lineWidth = 4;
+      g.beginPath(); g.arc(cx, cy, R * 0.6, -Math.PI / 2, -Math.PI / 2 + TAU * frac); g.stroke();
+
+      // needle
+      var nx = cx + Math.cos(ang) * (R + lw / 2 + 4), ny = cy + Math.sin(ang) * (R + lw / 2 + 4);
+      g.lineCap = 'round'; g.shadowColor = C.orange; g.shadowBlur = 12;
+      g.strokeStyle = api.state === 'over' ? C.danger : C.orange; g.lineWidth = 5;
+      g.beginPath(); g.moveTo(cx, cy); g.lineTo(nx, ny); g.stroke();
+      g.shadowBlur = 0;
+      g.fillStyle = C.coin; g.beginPath(); g.arc(cx, cy, 11 + (pulse > 0 ? pulse * 20 : 0), 0, TAU); g.fill();
+
+      // lives
+      for (i = 0; i < 3; i++) {
+        g.fillStyle = i < lives ? C.coin : C.line;
+        g.beginPath(); g.arc(cx + (i - 1) * 20, cy + R * 0.34, 6, 0, TAU); g.fill();
+      }
+      if (msgT > 0 && msg) {
+        g.globalAlpha = Math.min(1, msgT * 2); g.fillStyle = msgCol;
+        g.font = '600 18px Barlow, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.fillText(msg, cx, cy - R * 0.32); g.globalAlpha = 1;
+      }
+    }
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jeton · tarayıcıda oynanan küçük oyunlar</title>
+<meta name="description" content="Jeton, tarayıcıda hemen oynanan {{TOPLAM}} küçük oyunun toplandığı yer. İndirme yok, kayıt yok, jeton gerekmez.">
+<meta property="og:title" content="Jeton">
+<meta property="og:description" content="Tarayıcıda hemen oynanan {{TOPLAM}} küçük oyun. İndirme yok, kayıt yok.">
+<meta property="og:type" content="website">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600&family=Barlow+Condensed:ital,wght@1,700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    /* layout: left-aligned masthead, then a grid of game cabinets; one dark arcade world, no light theme */
+    --void: #0b0a1f;
+    --panel: #15133a;
+    --line: #2d2a6b;
+    --coin: #ffb238;
+    --neon: #4fd8ff;
+    --ink: #f3f0ff;
+    --ink-dim: #a9a4d6;
+    --font-display: "Barlow Condensed", "Arial Narrow", "Helvetica Neue", sans-serif;
+    --font-body: "Barlow", "Helvetica Neue", Arial, sans-serif;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    background: var(--void); color: var(--ink);
+    font: 400 17px/1.5 var(--font-body);
+    min-height: 100vh; display: flex; flex-direction: column;
+  }
+  .wrap { width: min(1080px, 100%); margin: 0 auto; padding: 0 20px; }
+  header { padding: 48px 0 36px; border-bottom: 1px solid var(--line); }
+  .brand { display: flex; align-items: center; gap: 14px; }
+  .brand img { width: 52px; height: 52px; }
+  h1 {
+    margin: 0; font-family: var(--font-display); font-style: italic; font-weight: 700;
+    font-size: clamp(56px, 12vw, 96px); line-height: .9; text-transform: uppercase; letter-spacing: .01em;
+  }
+  .tagline { margin: 18px 0 0; max-width: 34em; font-size: 20px; color: var(--ink-dim); text-wrap: balance; }
+  .tagline b { color: var(--coin); font-weight: 600; }
+
+  main { flex: 1; padding: 32px 0 56px; }
+  .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin-bottom: 20px; }
+  h2 { margin: 0; font-size: 13px; font-weight: 600; letter-spacing: .16em; text-transform: uppercase; color: var(--ink-dim); }
+  .filters { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
+  .filters button {
+    font: 600 13px var(--font-body); letter-spacing: .08em; text-transform: uppercase;
+    color: var(--ink-dim); background: none; border: 1px solid var(--line); padding: 8px 14px; cursor: pointer;
+    font-variant-numeric: tabular-nums;
+  }
+  .filters button:hover { color: var(--ink); border-color: var(--ink-dim); }
+  .filters button[aria-pressed="true"] { color: var(--void); background: var(--coin); border-color: var(--coin); }
+  .filters button:focus-visible { outline: 3px solid var(--neon); outline-offset: 3px; }
+  .games { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 24px; list-style: none; margin: 0; padding: 0; }
+  .game[hidden] { display: none; }
+  .game a {
+    display: flex; flex-direction: column; height: 100%;
+    background: var(--panel); border: 1px solid var(--line); color: inherit; text-decoration: none;
+    transition: transform .15s ease, border-color .15s ease;
+  }
+  .game a:hover { transform: translateY(-4px); border-color: var(--coin); }
+  .game a:focus-visible { outline: 3px solid var(--neon); outline-offset: 3px; }
+  .game img { display: block; width: 100%; height: auto; aspect-ratio: 8 / 5; background: var(--void); }
+  .info { display: flex; flex-direction: column; gap: 8px; padding: 18px 20px 20px; flex: 1; }
+  .game h3 { margin: 0; font-family: var(--font-display); font-style: italic; font-weight: 700; font-size: 34px; line-height: 1; text-transform: uppercase; }
+  .game p { margin: 0; color: var(--ink-dim); }
+  .meta { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: auto; padding-top: 10px; font-size: 13px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--neon); }
+  .play { color: var(--coin); margin-left: auto; }
+
+  footer { border-top: 1px solid var(--line); padding: 20px 0 28px; font-size: 14px; color: var(--ink-dim); }
+  @media (prefers-reduced-motion: reduce) { .game a { transition: none; } .game a:hover { transform: none; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="brand"><img src="favicon.svg" alt=""><h1>Jeton</h1></div>
+    <p class="tagline">Tarayıcıda hemen oynanan {{TOPLAM}} küçük oyun. İndirme yok, kayıt yok, <b>jeton gerekmez</b>.</p>
+  </div>
+</header>
+
+<main>
+  <div class="wrap">
+    <div class="bar">
+      <h2>Oyunlar</h2>
+      <div class="filters" role="group" aria-label="Oyunları süz">
+        <button type="button" data-kind="" aria-pressed="true">Tümü {{TOPLAM}}</button>
+        <button type="button" data-kind="3D" aria-pressed="false">3D {{N3D}}</button>
+        <button type="button" data-kind="2D" aria-pressed="false">2D {{N2D}}</button>
+      </div>
+    </div>
+    <ul class="games">
+{{KARTLAR}}
+    </ul>
+  </div>
+</main>
+
+<footer><div class="wrap">Oyunlar tarayıcında çalışır; rekorların yalnızca kendi cihazında saklanır.</div></footer>
+<script>
+(function () {
+  var buttons = document.querySelectorAll('.filters button'), games = document.querySelectorAll('.game');
+  buttons.forEach(function (b) {
+    b.addEventListener('click', function () {
+      var kind = b.getAttribute('data-kind');
+      buttons.forEach(function (o) { o.setAttribute('aria-pressed', String(o === b)); });
+      games.forEach(function (g) { g.hidden = !!kind && g.getAttribute('data-kind') !== kind; });
+    });
+  });
+})();
+</script>
+</body>
+</html>

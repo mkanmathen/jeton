@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Meteor yağmuru · Jeton</title>
+<meta name="description" content="Düşen meteorların gölgesini izle, zamanında kaç, kristalleri topla. Tarayıcıda oynanan ücretsiz 3D kaçış oyunu.">
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../ortak/jeton.css">
+</head>
+<body>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="../../ortak/jeton.js"></script>
+<script>
+(function () {
+  'use strict';
+  var C = Jeton.colors, HALF = 9;
+  var view, ball, gem, meteors = [], pool = [], spawnT, picked, tx, tz, vx = 0, vz = 0;
+  var rockGeo, rockMat, shadowGeo, shadowMat;
+  var ray, plane, hitPoint, ndc;
+
+  function addMeteor(api) {
+    var m = pool.pop();
+    if (!m) {
+      m = { rock: new THREE.Mesh(rockGeo, rockMat), shadow: new THREE.Mesh(shadowGeo, shadowMat) };
+      m.shadow.rotation.x = -Math.PI / 2;
+    }
+    m.x = api.clamp(ball.position.x + api.rnd(-7, 7), -HALF, HALF);
+    m.z = api.clamp(ball.position.z + api.rnd(-7, 7), -HALF, HALF);
+    m.y = 26; m.v = 9 + 9 * api.intensity; m.r = api.rnd(0.9, 1.5);
+    m.rock.scale.setScalar(m.r); m.shadow.position.set(m.x, 0.02, m.z);
+    view.scene.add(m.rock); view.scene.add(m.shadow); meteors.push(m);
+  }
+  function placeGem(api) { gem.position.set(api.rnd(-HALF + 1, HALF - 1), 0.7, api.rnd(-HALF + 1, HALF - 1)); }
+  function aim(api) {            // pointer position on the floor plane
+    ndc.set(api.pointer.x / api.width * 2 - 1, -(api.pointer.y / api.height) * 2 + 1);
+    ray.setFromCamera(ndc, view.camera);
+    if (ray.ray.intersectPlane(plane, hitPoint)) { tx = api.clamp(hitPoint.x, -HALF, HALF); tz = api.clamp(hitPoint.z, -HALF, HALF); }
+  }
+
+  Jeton.game({
+    id: 'meteor-yagmuru',
+    mode: '3d',
+    title: 'Meteor yağmuru',
+    description: 'Gölgesi büyüyen yere meteor düşer. Zamanında kaç, kristalleri topla.',
+    controls: ['<b>Fare ya da parmak</b> topu yönlendirir', '<b>Ok tuşları / WASD</b> klavyeyle oynamak için'],
+    stats: [{ id: 'kristal', label: 'Kristal' }],
+    music: { preset: 3, bpm: 116 },
+
+    init: function (api) {
+      view = Jeton.three(api, { fov: 55, fogNear: 30, fogFar: 90 });
+      view.camera.position.set(0, 17, 17); view.camera.lookAt(0, 0, 1);
+      var floor = new THREE.Mesh(new THREE.PlaneGeometry(HALF * 2 + 2, HALF * 2 + 2), new THREE.MeshStandardMaterial({ color: C.wall, roughness: 0.9 }));
+      floor.rotation.x = -Math.PI / 2; view.scene.add(floor);
+      var grid = new THREE.GridHelper(HALF * 2 + 2, 10, C.neon, C.neon); grid.position.y = 0.01; view.scene.add(grid);
+      ball = new THREE.Mesh(new THREE.SphereGeometry(0.6, 24, 18), new THREE.MeshStandardMaterial({ color: C.coin, emissive: C.coin, emissiveIntensity: 0.25, roughness: 0.4 }));
+      view.scene.add(ball);
+      gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.5), new THREE.MeshStandardMaterial({ color: C.gold, emissive: C.gold, emissiveIntensity: 0.8, flatShading: true }));
+      view.scene.add(gem);
+      rockGeo = new THREE.IcosahedronGeometry(1, 0);
+      rockMat = new THREE.MeshStandardMaterial({ color: C.danger, emissive: C.danger, emissiveIntensity: 0.35, flatShading: true });
+      shadowGeo = new THREE.CircleGeometry(1, 24);
+      shadowMat = new THREE.MeshBasicMaterial({ color: C.danger, transparent: true, opacity: 0.5 });
+      ray = new THREE.Raycaster(); plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0); hitPoint = new THREE.Vector3(); ndc = new THREE.Vector2();
+    },
+
+    reset: function (api) {
+      meteors.forEach(function (m) { view.scene.remove(m.rock); view.scene.remove(m.shadow); pool.push(m); });
+      meteors.length = 0;
+      ball.position.set(0, 0.6, 0); tx = 0; tz = 0; spawnT = 1; picked = 0;
+      api.pointer.active = false; api.setStat('kristal', 0); placeGem(api);
+    },
+    onPointerMove: function (api) { aim(api); },
+    onPointerDown: function (api) { aim(api); },
+
+    update: function (dt, api) {
+      api.intensity = Math.min(1, api.time / 80);
+      var ax = api.axisX(), az = -api.axisY(), b = ball.position;
+      if (ax || az) { b.x += ax * 11 * dt; b.z += az * 11 * dt; tx = b.x; tz = b.z; }
+      else { var f = Math.min(1, 9 * dt); b.x += (tx - b.x) * f; b.z += (tz - b.z) * f; }
+      b.x = api.clamp(b.x, -HALF, HALF); b.z = api.clamp(b.z, -HALF, HALF);
+
+      spawnT -= dt;
+      if (spawnT <= 0) { spawnT = 0.75 - 0.5 * api.intensity; addMeteor(api); }
+      for (var i = meteors.length - 1; i >= 0; i--) {
+        var m = meteors[i]; m.y -= m.v * dt;
+        if (m.y < m.r) {
+          var dx = m.x - b.x, dz = m.z - b.z;
+          if (dx * dx + dz * dz < (m.r + 0.45) * (m.r + 0.45)) { api.gameOver({ title: 'Ezildin!', text: picked + ' kristal topladın.' }); return; }
+          api.sfx.hit(); view.scene.remove(m.rock); view.scene.remove(m.shadow); meteors.splice(i, 1); pool.push(m);
+        }
+      }
+      var gx = gem.position.x - b.x, gz = gem.position.z - b.z;
+      if (gx * gx + gz * gz < 1.2) { picked++; api.setStat('kristal', picked); api.sfx.pick(); placeGem(api); }
+      api.setScore(picked * 10 + api.time);
+    },
+
+    draw: function (api) {
+      for (var i = 0; i < meteors.length; i++) {
+        var m = meteors[i];
+        m.rock.position.set(m.x, Math.max(m.y, m.r * 0.6), m.z);
+        m.rock.rotation.x += 0.03; m.rock.rotation.y += 0.02;
+        var k = 1 - Math.min(1, m.y / 26);
+        m.shadow.scale.setScalar(m.r * (0.35 + 0.65 * k));
+      }
+      gem.rotation.y += 0.04;
+      view.render();
+    }
+  });
+})();
+</script>
+</body>
+</html>

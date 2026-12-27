@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 250" role="img" aria-label="Kıvrılan bir mağaranın içinde iz bırakarak uçan turuncu araç">
+<rect width="400" height="250" fill="#0b0a1f"/>
+<path d="M0 0h400v60q-50-30-100 5t-100 20t-100-25t-100 10z" fill="#1a1750"/>
+<path d="M0 250h400v-70q-50-30-100 0t-100 15t-100-20t-100 15z" fill="#1a1750"/>
+<g fill="none" stroke="#4fd8ff" stroke-width="3"><path d="M400 60q-50-30-100 5t-100 20t-100-25t-100 10"/><path d="M400 180q-50-30-100 0t-100 15t-100-20t-100 15"/></g>
+<rect x="290" y="112" width="26" height="62" fill="#1a1750" stroke="#ff3d7f" stroke-width="3"/>
+<g fill="#ff6a3d"><circle cx="60" cy="150" r="3" opacity=".2"/><circle cx="80" cy="146" r="4" opacity=".3"/><circle cx="102" cy="140" r="5" opacity=".4"/><circle cx="126" cy="133" r="6" opacity=".5"/></g>
+<path d="M178 118l-34 2 10 10-4 16z" fill="#ffb238"/>
+</svg>

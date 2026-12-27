@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Daralan çember · Jeton</title>
+<meta name="description" content="Çemberde dönen noktanın yönünü tek tuşla değiştir, dikenlerden kaç, altınları topla. Ücretsiz tarayıcı refleks oyunu.">
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../ortak/jeton.css">
+</head>
+<body>
+<script src="../../ortak/jeton.js"></script>
+<script>
+(function () {
+  'use strict';
+  var C = Jeton.colors, TAU = Math.PI * 2;
+  // spikes: { a: angle, t: age, warn: seconds of harmless flashing, life: age at which it disappears }
+  var ang = 0, dir = 1, spikes = [], gold = null, spawnT = 0, picked = 0, clock = 0;
+
+  function lay(api) {                // the ring shrinks as the round goes on
+    var m = Math.min(api.width, api.height - 110);
+    return { cx: api.width / 2, cy: 90 + (api.height - 90) / 2, R: Math.max(60, m * 0.4) * (1 - 0.35 * api.clamp(api.intensity, 0, 1)) };
+  }
+  function apart(a, b) {             // shortest angular distance, 0..PI
+    var d = Math.abs(a - b) % TAU;
+    return d > Math.PI ? TAU - d : d;
+  }
+  function freeAngle(api, fromDot, fromSpikes, fromGold) {
+    for (var n = 0; n < 40; n++) {
+      var a = api.rnd(0, TAU), ok = apart(a, ang) > fromDot && !(gold && fromGold && apart(a, gold.a) < fromGold);
+      for (var i = 0; ok && i < spikes.length; i++) if (apart(a, spikes[i].a) < fromSpikes) ok = false;
+      if (ok) return a;
+    }
+    return null;
+  }
+  function placeGold(api) {
+    var a = freeAngle(api, 1.2, 0.4, 0);
+    gold = { a: a == null ? ang + Math.PI : a };
+  }
+  function reverse(api) { dir = -dir; api.sfx.tick(); }
+
+  Jeton.game({
+    id: 'daralan-cember',
+    title: 'Daralan çember',
+    description: 'Nokta çemberde döner, sen yönünü değiştirirsin. Yanıp sönen yerde diken çıkar. Altınları topla.',
+    controls: ['<b>Tıkla, dokun ya da Boşluk</b> yönü tersine çevirir', '<b>Yanıp sönen işaret</b> birazdan diken olur'],
+    stats: [{ id: 'altin', label: 'Altın' }],
+    music: { preset: 2, bpm: 110 },
+
+    reset: function (api) {
+      ang = -Math.PI / 2; dir = 1; spikes = []; spawnT = 4; picked = 0; clock = 0; gold = null;
+      placeGold(api);
+      api.setStat('altin', 0);
+    },
+    idle: function (dt) { ang = (ang + 0.8 * dt) % TAU; clock += dt; },
+    onKey: function (k, api) { if (k === 'space' || k === 'ArrowUp' || k === 'w') reverse(api); },
+    onPointerDown: function (api) { reverse(api); },
+
+    update: function (dt, api) {
+      var n = Math.min(1, api.time / 90), L, i, s;
+      api.intensity = n; L = lay(api); clock += dt;
+      ang = (ang + dir * (1.5 + 1.7 * n + Math.max(0, api.time - 90) * 0.012) * dt) % TAU;
+
+      spawnT -= dt;
+      if (spawnT <= 0) {
+        spawnT = 1.7 - 1.0 * n;
+        var most = api.time < 10 ? 1 : 2 + Math.floor(n * 3.5);
+        if (spikes.length < most) {
+          var a = freeAngle(api, 1.0, 0.8, 0.3);
+          if (a != null) { var warn = 0.95 - 0.3 * n; spikes.push({ a: a, t: 0, warn: warn, life: warn + api.rnd(2.5, 4.5) }); }
+        }
+      }
+      for (i = spikes.length - 1; i >= 0; i--) {
+        s = spikes[i];
+        var before = s.t; s.t += dt;
+        if (before < s.warn && s.t >= s.warn) api.sfx.tone('square', 240, 180, 0.08, 0.12);
+        if (s.t >= s.life) { spikes.splice(i, 1); continue; }
+        if (s.t >= s.warn && apart(s.a, ang) < 17 / L.R) { api.gameOver({ title: 'Battı!', text: picked + ' altın topladın.' }); return; }
+      }
+      if (gold && apart(gold.a, ang) < 22 / L.R) { picked++; api.setStat('altin', picked); api.sfx.pick(); placeGold(api); }
+      api.setScore(picked * 10 + api.time * 2);
+    },
+
+    draw: function (api) {
+      var g = api.ctx, w = api.width, h = api.height, L = lay(api), R = L.R, i, s;
+      function at(a, r) { return { x: L.cx + Math.cos(a) * r, y: L.cy + Math.sin(a) * r }; }
+      function diamond(a, len, wide) {   // a shape lying across the track at angle a
+        var p1 = at(a, R + len), p2 = at(a + wide / R, R), p3 = at(a, R - len), p4 = at(a - wide / R, R);
+        g.beginPath(); g.moveTo(p1.x, p1.y); g.lineTo(p2.x, p2.y); g.lineTo(p3.x, p3.y); g.lineTo(p4.x, p4.y); g.closePath();
+      }
+      g.fillStyle = C.void; g.fillRect(0, 0, w, h);
+      g.strokeStyle = C.wall; g.lineWidth = 14; g.beginPath(); g.arc(L.cx, L.cy, R, 0, TAU); g.stroke();
+      g.strokeStyle = C.neon; g.lineWidth = 2; g.shadowColor = C.neon; g.shadowBlur = 8;
+      g.beginPath(); g.arc(L.cx, L.cy, R, 0, TAU); g.stroke(); g.shadowBlur = 0;
+      g.fillStyle = C.line; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.font = 'italic 700 40px "Barlow Condensed", sans-serif'; g.fillText(String(picked), L.cx, L.cy);
+
+      for (i = 0; i < spikes.length; i++) {
+        s = spikes[i];
+        if (s.t < s.warn) {              // warning: a flashing outline that cannot hurt yet
+          g.globalAlpha = 0.35 + 0.65 * Math.abs(Math.sin(s.t * 14));
+          g.strokeStyle = C.danger; g.lineWidth = 2; diamond(s.a, 17, 12); g.stroke();
+        } else {
+          g.globalAlpha = Math.min(1, (s.life - s.t) * 4 + 0.3);
+          g.fillStyle = C.danger; g.shadowColor = C.danger; g.shadowBlur = 10; diamond(s.a, 17, 12); g.fill(); g.shadowBlur = 0;
+        }
+      }
+      g.globalAlpha = 1;
+      if (gold) {
+        g.fillStyle = C.gold; g.shadowColor = C.gold; g.shadowBlur = 10;
+        diamond(gold.a, 9 + Math.sin(clock * 6), 9); g.fill(); g.shadowBlur = 0;
+      }
+      // short tail behind the dot shows which way it is going
+      g.strokeStyle = C.orange; g.lineWidth = 6; g.lineCap = 'round'; g.globalAlpha = 0.5;
+      g.beginPath(); g.arc(L.cx, L.cy, R, ang - dir * 0.3, ang, dir < 0); g.stroke();
+      g.globalAlpha = 1; g.lineCap = 'butt';
+      var p = at(ang, R);
+      g.fillStyle = api.state === 'over' ? C.danger : C.coin; g.shadowColor = g.fillStyle; g.shadowBlur = 12;
+      g.beginPath(); g.arc(p.x, p.y, 9, 0, TAU); g.fill(); g.shadowBlur = 0;
+    }
+  });
+})();
+</script>
+</body>
+</html>

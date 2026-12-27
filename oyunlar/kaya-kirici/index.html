@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kaya kırıcı · Jeton</title>
+<meta name="description" content="Süzülen gemini döndür, it ve ateş et; büyük kayaları küçük parçalara böl. Tarayıcıda oynanan ücretsiz uzay oyunu.">
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../ortak/jeton.css">
+</head>
+<body>
+<script src="../../ortak/jeton.js"></script>
+<script>
+(function () {
+  'use strict';
+  var C = Jeton.colors, RADIUS = [0, 14, 26, 44], POINTS = [0, 100, 50, 20];
+  var ship, rocks, shots, sparks, lives, level, fireT, safeT, ptrMode, scale, thrusting;
+
+  function norm(a) { while (a > Math.PI) a -= 6.283185; while (a < -Math.PI) a += 6.283185; return a; }
+  function wrap(o, w, h, m) {
+    if (o.x < -m) o.x += w + 2 * m; else if (o.x > w + m) o.x -= w + 2 * m;
+    if (o.y < -m) o.y += h + 2 * m; else if (o.y > h + m) o.y -= h + 2 * m;
+  }
+  function burst(x, y, color, n) {
+    for (var i = 0; i < n && sparks.length < 80; i++) {
+      var a = Math.random() * 6.283, v = 40 + Math.random() * 150;
+      sparks.push({ x: x, y: y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0.5, c: color });
+    }
+  }
+  function addRock(api, x, y, size) {
+    var a = Math.random() * 6.283, v = (api.rnd(26, 46) + 9 * Math.min(level, 16)) * (4 - size) * 0.7, pts = [];
+    for (var i = 0; i < 9; i++) pts.push(api.rnd(0.72, 1.1));
+    rocks.push({ x: x, y: y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, size: size, r: RADIUS[size] * scale, rot: Math.random() * 6, spin: api.rnd(-1, 1), pts: pts });
+  }
+  function newLevel(api) {
+    level++; api.setStat('seviye', level);
+    var n = Math.min(7, 2 + level), safe = Math.min(api.width, api.height) * 0.32;
+    for (var i = 0; i < n; i++) {
+      var x = 0, y = 0;
+      for (var tries = 0; tries < 20; tries++) {     // keep new rocks away from the ship
+        x = api.rnd(0, api.width); y = api.rnd(0, api.height);
+        if ((x - ship.x) * (x - ship.x) + (y - ship.y) * (y - ship.y) > safe * safe) break;
+      }
+      addRock(api, x, y, 3);
+    }
+  }
+
+  Jeton.game({
+    id: 'kaya-kirici',
+    title: 'Kaya kırıcı',
+    description: 'Gemin süzülür, kenardan çıkan öbür kenardan girer. Kayaları vur; büyükler küçük parçalara bölünür.',
+    controls: ['<b>Sol / sağ ok</b> döndürür, <b>yukarı ok</b> iter, <b>Boşluk</b> ateş eder', '<b>Fare ya da parmak:</b> gemi imlece döner ve ateş eder, basılı tutunca ilerler'],
+    stats: [{ id: 'can', label: 'Can' }, { id: 'seviye', label: 'Seviye' }],
+    music: { preset: 3, bpm: 110 },
+
+    reset: function (api) {
+      scale = api.clamp(Math.min(api.width, api.height) / 720, 0.65, 1);
+      ship = { x: api.width / 2, y: api.height / 2 + 20, vx: 0, vy: 0, a: -Math.PI / 2 };
+      rocks = []; shots = []; sparks = [];
+      lives = 3; level = 0; fireT = 0; safeT = 1.5; ptrMode = false; thrusting = false;
+      api.setStat('can', lives);
+      newLevel(api);
+    },
+    idle: function (dt, api) {
+      for (var i = 0; i < rocks.length; i++) { var r = rocks[i]; r.x += r.vx * dt; r.y += r.vy * dt; r.rot += r.spin * dt; wrap(r, api.width, api.height, r.r); }
+    },
+    onPointerMove: function (api) { ptrMode = true; },
+    onPointerDown: function (api) { ptrMode = true; },
+
+    update: function (dt, api) {
+      var w = api.width, h = api.height, i, j;
+      var turn = api.axisX(), up = api.axisY() > 0, fire = !!api.keys.space;
+      api.intensity = Math.min(1, (level - 1) / 6);
+      if (turn || up || fire) ptrMode = false;
+      if (ptrMode) {
+        var dx = api.pointer.x - ship.x, dy = api.pointer.y - ship.y;
+        ship.a += api.clamp(norm(Math.atan2(dy, dx) - ship.a), -5.5 * dt, 5.5 * dt);
+        thrusting = api.pointer.down && dx * dx + dy * dy > 1600;
+        fire = true;
+      } else { ship.a += turn * 3.8 * dt; thrusting = up; }
+
+      if (thrusting) { ship.vx += Math.cos(ship.a) * 300 * dt; ship.vy += Math.sin(ship.a) * 300 * dt; }
+      var drag = Math.exp(-0.45 * dt), speed = Math.sqrt(ship.vx * ship.vx + ship.vy * ship.vy);
+      ship.vx *= drag; ship.vy *= drag;
+      if (speed > 420) { ship.vx *= 420 / speed; ship.vy *= 420 / speed; }
+      ship.x += ship.vx * dt; ship.y += ship.vy * dt; wrap(ship, w, h, 14);
+      safeT = Math.max(0, safeT - dt);
+
+      fireT -= dt;
+      if (fire && fireT <= 0 && shots.length < 8) {
+        fireT = 0.26;
+        shots.push({ x: ship.x + Math.cos(ship.a) * 16, y: ship.y + Math.sin(ship.a) * 16, vx: Math.cos(ship.a) * 500 + ship.vx, vy: Math.sin(ship.a) * 500 + ship.vy, t: 0.95 });
+        api.sfx.shoot();
+      }
+      for (i = shots.length - 1; i >= 0; i--) {
+        var s = shots[i]; s.t -= dt; s.x += s.vx * dt; s.y += s.vy * dt; wrap(s, w, h, 4);
+        if (s.t <= 0) { shots.splice(i, 1); continue; }
+        for (j = rocks.length - 1; j >= 0; j--) {
+          var k = rocks[j];
+          if ((k.x - s.x) * (k.x - s.x) + (k.y - s.y) * (k.y - s.y) < k.r * k.r) {
+            shots.splice(i, 1); rocks.splice(j, 1);
+            api.addScore(POINTS[k.size]); api.sfx.hit(); burst(k.x, k.y, C.danger, 5 + k.size * 3);
+            if (k.size > 1) { addRock(api, k.x, k.y, k.size - 1); addRock(api, k.x, k.y, k.size - 1); }
+            break;
+          }
+        }
+      }
+      for (i = 0; i < rocks.length; i++) {
+        var r = rocks[i]; r.x += r.vx * dt; r.y += r.vy * dt; r.rot += r.spin * dt; wrap(r, w, h, r.r);
+        var hit = r.r * 0.85 + 9;
+        if (safeT <= 0 && (r.x - ship.x) * (r.x - ship.x) + (r.y - ship.y) * (r.y - ship.y) < hit * hit) {
+          lives--; safeT = 2.2; ship.vx = 0; ship.vy = 0; api.setStat('can', lives); burst(ship.x, ship.y, C.coin, 16);
+          if (lives <= 0) { api.gameOver({ title: 'Gemi parçalandı!', text: level + '. seviyeye ulaştın.' }); return; }
+          api.sfx.wrong(); api.flash();
+        }
+      }
+      if (!rocks.length) { api.addScore(100); api.sfx.pick(); safeT = Math.max(safeT, 1); newLevel(api); }
+      for (i = sparks.length - 1; i >= 0; i--) {
+        var p = sparks[i]; p.t -= dt; p.x += p.vx * dt; p.y += p.vy * dt;
+        if (p.t <= 0) sparks.splice(i, 1);
+      }
+    },
+
+    draw: function (api) {
+      var g = api.ctx, w = api.width, h = api.height, i, j;
+      g.fillStyle = C.void; g.fillRect(0, 0, w, h);
+      g.strokeStyle = C.line; g.lineWidth = 1;
+      for (var x = 0; x < w; x += 64) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); }
+      for (var y = 0; y < h; y += 64) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
+
+      g.strokeStyle = C.danger; g.fillStyle = C.wall; g.lineWidth = 2.5; g.lineJoin = 'round';
+      for (i = 0; i < rocks.length; i++) {
+        var r = rocks[i]; g.beginPath();
+        for (j = 0; j < r.pts.length; j++) {
+          var a = r.rot + j * 6.283 / r.pts.length, d = r.r * r.pts[j];
+          if (j) g.lineTo(r.x + Math.cos(a) * d, r.y + Math.sin(a) * d); else g.moveTo(r.x + Math.cos(a) * d, r.y + Math.sin(a) * d);
+        }
+        g.closePath(); g.fill(); g.stroke();
+      }
+      g.fillStyle = C.gold;
+      for (i = 0; i < shots.length; i++) { g.beginPath(); g.arc(shots[i].x, shots[i].y, 3, 0, 6.283); g.fill(); }
+      for (i = 0; i < sparks.length; i++) {
+        var p = sparks[i]; g.globalAlpha = Math.max(0, p.t / 0.5); g.fillStyle = p.c; g.fillRect(p.x - 2, p.y - 2, 4, 4);
+      }
+      g.globalAlpha = 1;
+
+      // ship: blinks while invulnerable
+      if (api.state !== 'play' || !(safeT > 0 && Math.floor(safeT * 10) % 2)) {
+        g.save(); g.translate(ship.x, ship.y); g.rotate(ship.a);
+        if (thrusting && api.state === 'play') {
+          g.fillStyle = C.orange; g.beginPath(); g.moveTo(-9, -5); g.lineTo(-18 - Math.random() * 8, 0); g.lineTo(-9, 5); g.closePath(); g.fill();
+        }
+        g.shadowColor = C.coin; g.shadowBlur = 12;
+        g.fillStyle = api.state === 'over' ? C.danger : C.coin;
+        g.beginPath(); g.moveTo(17, 0); g.lineTo(-12, -11); g.lineTo(-7, 0); g.lineTo(-12, 11); g.closePath(); g.fill();
+        g.restore();
+      }
+    }
+  });
+})();
+</script>
+</body>
+</html>

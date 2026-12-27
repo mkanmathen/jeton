@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Halka uçuşu · Jeton</title>
+<meta name="description" content="Gemini parlayan halkaların içinden geçir, üç canını koru. Tarayıcıda oynanan ücretsiz 3D uçuş oyunu.">
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../ortak/jeton.css">
+</head>
+<body>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="../../ortak/jeton.js"></script>
+<script>
+(function () {
+  'use strict';
+  var C = Jeton.colors, FAR = -150;
+  var view, ship, starGeo, rings = [], pool = [], ringGeo, mats = {};
+  var sx, sy, tx, ty, HX = 5, HY = 3.2, lives, speed, spawnD, lastX, lastY;
+
+  function bounds(api) { HX = api.clamp(4.6 * api.width / api.height, 2.4, 7); HY = 3.2; }
+  function moveStars(d) {
+    var p = starGeo.attributes.position, a = p.array;
+    for (var i = 2; i < a.length; i += 3) { a[i] += d; if (a[i] > 12) a[i] -= 180; }
+    p.needsUpdate = true;
+  }
+  // Each ring sits near the previous one so the ship can always reach it in time.
+  function addRing(api, z) {
+    var r = pool.pop() || { mesh: new THREE.Mesh(ringGeo, mats.far) };
+    var I = api.intensity, reach = 2.2 + 2.6 * I;
+    r.R = Math.max(1.3, 3 - 1.6 * I);
+    r.x = lastX = api.clamp(lastX + api.rnd(-reach, reach), -HX + 0.5, HX - 0.5);
+    r.y = lastY = api.clamp(lastY + api.rnd(-reach, reach) * 0.7, -HY + 0.5, HY - 0.5);
+    r.z = z; r.done = false;
+    r.mesh.material = mats.far; r.mesh.scale.set(r.R, r.R, 1); r.mesh.position.set(r.x, r.y, z);
+    view.scene.add(r.mesh); rings.push(r);
+  }
+  function aim(api) {
+    var p = api.pointer;
+    tx = api.clamp((p.x / api.width * 2 - 1) * HX * 1.2, -HX, HX);
+    ty = api.clamp(-(p.y / api.height * 2 - 1) * HY * 1.2, -HY, HY);
+  }
+
+  Jeton.game({
+    id: 'halka-ucusu',
+    mode: '3d',
+    title: 'Halka uçuşu',
+    description: 'Gemini parlayan halkaların içinden geçir. Kaçırdığın her halka bir can götürür; halkalar küçülür ve hızlanır.',
+    controls: ['<b>Fare ya da parmak</b> gemiyi yönlendirir', '<b>Ok tuşları / WASD</b> klavyeyle oynamak için'],
+    stats: [{ id: 'can', label: 'Can' }],
+    music: { preset: 2, bpm: 112 },
+
+    init: function (api) {
+      view = Jeton.three(api, { fov: 60, fogNear: 70, fogFar: 165 });
+      var n = 170, pos = new Float32Array(n * 3);
+      for (var i = 0; i < n; i++) { pos[i * 3] = api.rnd(-50, 50); pos[i * 3 + 1] = api.rnd(-30, 30); pos[i * 3 + 2] = api.rnd(-168, 12); }
+      starGeo = new THREE.BufferGeometry(); starGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      var stars = new THREE.Points(starGeo, new THREE.PointsMaterial({ color: C.dim, size: 0.3 }));
+      stars.frustumCulled = false; view.scene.add(stars);
+
+      ship = new THREE.Group();
+      var bodyGeo = new THREE.ConeGeometry(0.35, 1.3, 8); bodyGeo.rotateX(-Math.PI / 2);   // nose towards -z
+      ship.add(new THREE.Mesh(bodyGeo, new THREE.MeshStandardMaterial({ color: C.coin, emissive: C.coin, emissiveIntensity: 0.3, flatShading: true })));
+      var wing = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.07, 0.45), new THREE.MeshStandardMaterial({ color: C.orange, emissive: C.orange, emissiveIntensity: 0.3 }));
+      wing.position.z = 0.35; ship.add(wing);
+      view.scene.add(ship);
+
+      ringGeo = new THREE.TorusGeometry(1, 0.07, 8, 40);
+      mats.far = new THREE.MeshBasicMaterial({ color: C.neon });
+      mats.next = new THREE.MeshBasicMaterial({ color: C.gold });
+      mats.ok = new THREE.MeshBasicMaterial({ color: C.green });
+      mats.miss = new THREE.MeshBasicMaterial({ color: C.danger });
+    },
+
+    reset: function (api) {
+      rings.forEach(function (r) { view.scene.remove(r.mesh); pool.push(r); });
+      rings.length = 0;
+      bounds(api);
+      sx = 0; sy = 0; tx = 0; ty = 0; lives = 3; speed = 28; lastX = 0; lastY = 0;
+      api.setStat('can', lives);
+      addRing(api, -66); addRing(api, -108);
+      spawnD = 0;
+    },
+    onPointerMove: function (api) { aim(api); },
+    onPointerDown: function (api) { aim(api); },
+    idle: function (dt) { moveStars(6 * dt); },
+
+    update: function (dt, api) {
+      bounds(api);
+      api.intensity = Math.min(1, api.time / 90);
+      speed = Math.min(78, 28 + 30 * api.intensity + Math.max(0, api.time - 90) * 0.12);
+      var step = speed * dt, ax = api.axisX(), ay = api.axisY();
+      if (ax || ay) { tx = api.clamp(tx + ax * 11 * dt, -HX, HX); ty = api.clamp(ty + ay * 11 * dt, -HY, HY); }
+      var f = Math.min(1, 9 * dt); sx += (tx - sx) * f; sy += (ty - sy) * f;
+      moveStars(step * 0.6);
+
+      spawnD -= step;
+      if (spawnD <= 0) { addRing(api, FAR); spawnD = speed * (1.5 - 0.6 * api.intensity); }
+
+      var next = true;
+      for (var i = 0; i < rings.length; i++) {
+        var r = rings[i]; r.z += step; r.mesh.position.z = r.z;
+        if (!r.done && r.z >= 0) {                      // the ring reaches the ship's plane
+          r.done = true;
+          var dx = r.x - sx, dy = r.y - sy;
+          if (dx * dx + dy * dy < (r.R - 0.1) * (r.R - 0.1)) { api.addScore(10); api.sfx.pass(); r.mesh.material = mats.ok; }
+          else {
+            lives--; api.setStat('can', lives); r.mesh.material = mats.miss;
+            if (lives <= 0) { api.gameOver({ title: 'Canın bitti!', text: 'Üç halka kaçırdın.' }); return; }
+            api.sfx.wrong(); api.flash();
+          }
+        } else if (!r.done) { r.mesh.material = next ? mats.next : mats.far; next = false; }
+      }
+      while (rings.length && rings[0].z > 16) { view.scene.remove(rings[0].mesh); pool.push(rings.shift()); }
+    },
+
+    draw: function (api) {
+      ship.position.set(sx, sy, 0);
+      ship.rotation.z = api.clamp((sx - tx) * 0.3, -0.7, 0.7);
+      ship.rotation.x = api.clamp((ty - sy) * 0.2, -0.4, 0.4);
+      var cx = sx * 0.5, cy = sy * 0.5 + 0.9;
+      view.camera.position.set(cx, cy, 10); view.camera.lookAt(cx, cy - 0.9, -40);
+      view.render();
+    }
+  });
+})();
+</script>
+</body>
+</html>

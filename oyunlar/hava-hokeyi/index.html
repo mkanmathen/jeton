@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hava hokeyi · Jeton</title>
+<meta name="description" content="Bilgisayara karşı hava hokeyi. Diski rakip kaleye yolla, kendi kaleni koru. Tarayıcıda oynanan ücretsiz masa oyunu.">
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../ortak/jeton.css">
+</head>
+<body>
+<script src="../../ortak/jeton.js"></script>
+<script>
+(function () {
+  'use strict';
+  var C = Jeton.colors, FW = 360, FH = 560, S = 1, OX = 0, OY = 0;
+  var GH = 62, PR = 13, MR = 24, RR = PR + MR, MAXV = 950;      // goal half width, puck and mallet radius
+  var m = { x: FW / 2, y: FH - 70, vx: 0, vy: 0 }, a = { x: FW / 2, y: 70, vx: 0, vy: 0 }, p = { x: FW / 2, y: FH * 0.66, vx: 0, vy: 0 };
+  var tx = FW / 2, ty = FH - 70, conceded = 0, aiWait = 0, sndT = 0, stallT = 0, aiOff = 0, wasUp = false;
+
+  function fit(api) {
+    S = Math.max(0.1, Math.min((api.width - 16) / FW, (api.height - 108) / FH));
+    OX = (api.width - FW * S) / 2; OY = 96 + (api.height - 108 - FH * S) / 2;
+  }
+  function len(x, y) { return Math.sqrt(x * x + y * y); }
+  function moveTo(o, x, y, max) {
+    var dx = x - o.x, dy = y - o.y, d = len(dx, dy);
+    if (d > max && d > 0) { dx *= max / d; dy *= max / d; }
+    o.x += dx; o.y += dy;
+  }
+  function placePuck(lower) { p.x = FW / 2; p.y = lower ? FH * 0.66 : FH * 0.34; p.vx = 0; p.vy = 0; stallT = 0; a.x = FW / 2; a.y = 70; aiWait = 0.9; }
+  function aimAt(api) { tx = (api.pointer.x - OX) / S; ty = (api.pointer.y - OY) / S; }
+
+  // side walls bounce; the puck leaves only through a goal mouth. returns 1 (player scored), 2 (conceded) or 0
+  function walls(api) {
+    var cx = FW / 2, inGap = Math.abs(p.x - cx) <= GH - PR, hit = false;
+    if (p.x < PR) { p.x = PR; p.vx = Math.abs(p.vx) * 0.9; hit = true; }
+    else if (p.x > FW - PR) { p.x = FW - PR; p.vx = -Math.abs(p.vx) * 0.9; hit = true; }
+    if (p.y < PR) {
+      if (inGap) { if (p.y < -PR) return 1; }
+      else if (p.y < 0) { p.x = api.clamp(p.x, cx - GH + PR, cx + GH - PR); p.vx = (p.x < cx ? 1 : -1) * Math.abs(p.vx) * 0.9; }   // goal post
+      else { p.y = PR; p.vy = Math.abs(p.vy) * 0.9; hit = true; }
+    } else if (p.y > FH - PR) {
+      if (inGap) { if (p.y > FH + PR) return 2; }
+      else if (p.y > FH) { p.x = api.clamp(p.x, cx - GH + PR, cx + GH - PR); p.vx = (p.x < cx ? 1 : -1) * Math.abs(p.vx) * 0.9; }
+      else { p.y = FH - PR; p.vy = -Math.abs(p.vy) * 0.9; hit = true; }
+    }
+    if (hit && sndT <= 0 && len(p.vx, p.vy) > 80) { api.sfx.bounce(); sndT = 0.08; }
+    return 0;
+  }
+  // mallet at (cx, cy) meets the puck: push the puck out and pass on the mallet's speed
+  function strike(mal, cx, cy, api) {
+    var dx = p.x - cx, dy = p.y - cy, d = len(dx, dy);
+    if (d >= RR) return;
+    if (d < 0.001) { dx = 0; dy = mal === m ? -1 : 1; d = 1; }
+    var nx = dx / d, ny = dy / d, vn;
+    p.x = cx + nx * RR; p.y = cy + ny * RR;
+    vn = (p.vx - mal.vx) * nx + (p.vy - mal.vy) * ny;
+    if (vn < 0) {
+      p.vx -= 1.9 * vn * nx; p.vy -= 1.9 * vn * ny;
+      if (vn < -70 && sndT <= 0) { api.sfx.hit(); sndT = 0.1; }
+    }
+  }
+  // puck pinned between a mallet and a wall: the mallet gives way instead of sinking into the puck
+  function giveWay(mal, top, bottom, api) {
+    var dx = mal.x - p.x, dy = mal.y - p.y, d = len(dx, dy);
+    if (d < RR && d > 0.001) { mal.x = p.x + dx / d * RR; mal.y = p.y + dy / d * RR; }
+    mal.x = api.clamp(mal.x, MR, FW - MR); mal.y = api.clamp(mal.y, top, bottom);
+  }
+  function goal(who, api) {
+    if (who === 1) { api.addScore(1); api.sfx.win(); placePuck(false); return; }
+    conceded++; api.setStat('gol', conceded + '/3');
+    if (conceded >= 3) { api.gameOver({ title: 'Maç bitti!', text: 'Kalende üç gol gördün.' }); return; }
+    api.sfx.wrong(); api.flash(); placePuck(true);
+  }
+
+  Jeton.game({
+    id: 'hava-hokeyi',
+    title: 'Hava hokeyi',
+    description: 'Diski üstteki kaleye yolla, alttaki kaleni koru. Kalende üç gol görürsen maç biter.',
+    controls: ['<b>Fare ya da parmak</b> tokmağı alt yarıda taşır', '<b>Ok tuşları / WASD</b> klavyeyle oynamak için', 'Diske <b>hızlı</b> vurursan hızlı gider'],
+    stats: [{ id: 'gol', label: 'Yenen gol' }],
+    music: { preset: 3, bpm: 112 },
+
+    reset: function (api) {
+      fit(api);
+      conceded = 0; sndT = 0;
+      m.x = FW / 2; m.y = FH - 70; m.vx = 0; m.vy = 0; a.vx = 0; a.vy = 0; tx = m.x; ty = m.y;
+      placePuck(true);
+      api.setStat('gol', '0/3');
+    },
+    onPointerMove: function (api) { aimAt(api); },
+    onPointerDown: function (api) { aimAt(api); },
+
+    update: function (dt, api) {
+      fit(api);
+      if (dt <= 0) return;
+      api.intensity = Math.min(1, api.score / 12);
+      if (sndT > 0) sndT -= dt;
+      var kx = api.axisX(), ky = api.axisY(), mx0 = m.x, my0 = m.y, ax0 = a.x, ay0 = a.y, gx, gy;
+      if (kx || ky) { tx = m.x + kx * 60; ty = m.y - ky * 60; }
+      tx = api.clamp(tx, MR, FW - MR); ty = api.clamp(ty, FH / 2 + MR, FH - MR);
+      moveTo(m, tx, ty, (kx || ky ? 430 : 1500) * dt);
+      if (kx || ky) { tx = m.x; ty = m.y; }                    // keyboard: stop where the keys left it
+
+      // opponent: guards its goal while the puck is away, comes at the puck from above when it is in its half
+      var aiV = Math.min(520, 210 + 14 * api.score);
+      if (aiWait > 0) { aiWait -= dt; gx = a.x; gy = a.y; }
+      else if (p.y < RR + 6) { gx = FW / 2; gy = 120; }           // puck hugging its back wall: step away instead of pinning it there
+      else if (p.y < FH / 2) {
+        if (!wasUp) aiOff = api.rnd(-16, 16);                  // a new, slightly off-centre swing each time
+        if (a.y < p.y - 6) { gx = p.x + aiOff; gy = p.y; }
+        else { gx = p.x + (a.x < p.x ? -34 : 34); gy = p.y - 46; }
+      } else { gx = FW / 2 + (p.x - FW / 2) * 0.45; gy = 64; }
+      wasUp = p.y < FH / 2;
+      moveTo(a, gx, gy, aiV * dt);
+      a.x = api.clamp(a.x, MR, FW - MR); a.y = api.clamp(a.y, MR, FH / 2 - MR);
+      m.vx = (m.x - mx0) / dt; m.vy = (m.y - my0) / dt; a.vx = (a.x - ax0) / dt; a.vy = (a.y - ay0) / dt;
+
+      // small steps, with the mallets interpolated along their path, so a fast swing cannot skip over the puck
+      var top = Math.max(len(p.vx, p.vy), len(m.vx, m.vy), len(a.vx, a.vy));
+      var n = api.clamp(Math.ceil(top * dt / 6), 1, 14), h = dt / n, k, f, g, v;
+      for (k = 1; k <= n; k++) {
+        f = k / n;
+        p.x += p.vx * h; p.y += p.vy * h;
+        g = walls(api); if (g) { goal(g, api); return; }
+        strike(m, mx0 + (m.x - mx0) * f, my0 + (m.y - my0) * f, api);
+        strike(a, ax0 + (a.x - ax0) * f, ay0 + (a.y - ay0) * f, api);
+      }
+      g = walls(api); if (g) { goal(g, api); return; }
+      giveWay(m, FH / 2 + MR, FH - MR, api); giveWay(a, MR, FH / 2 - MR, api);
+
+      f = Math.exp(-0.3 * dt); p.vx *= f; p.vy *= f;            // slight friction
+      v = len(p.vx, p.vy);
+      if (v > MAXV) { p.vx *= MAXV / v; p.vy *= MAXV / v; }
+      // a puck that lies still for too long drifts back towards the middle
+      stallT = v < 40 ? stallT + dt : 0;
+      if (stallT > 2.5) { p.vx = (FW / 2 - p.x) * 0.9 + api.rnd(-40, 40); p.vy = (FH / 2 - p.y) * 0.9 + (p.y < FH / 2 ? 60 : -60); stallT = 0; }
+    },
+
+    draw: function (api) {
+      fit(api);
+      var g = api.ctx, cx = FW / 2;
+      g.fillStyle = C.void; g.fillRect(0, 0, api.width, api.height);
+      g.save(); g.translate(OX, OY); g.scale(S, S);
+      g.fillStyle = C.wall; g.globalAlpha = 0.35; g.fillRect(0, 0, FW, FH); g.globalAlpha = 1;
+      g.strokeStyle = C.line; g.lineWidth = 2;
+      g.beginPath(); g.moveTo(0, FH / 2); g.lineTo(FW, FH / 2); g.stroke();
+      g.beginPath(); g.arc(cx, FH / 2, 46, 0, 6.283); g.stroke();
+      g.beginPath(); g.arc(cx, 0, GH, 0, Math.PI); g.stroke();
+      g.beginPath(); g.arc(cx, FH, GH, Math.PI, 6.283); g.stroke();
+      g.strokeStyle = C.neon; g.lineWidth = 3; g.shadowColor = C.neon; g.shadowBlur = 8;      // walls with two goal mouths
+      g.beginPath(); g.moveTo(cx - GH, 0); g.lineTo(0, 0); g.lineTo(0, FH); g.lineTo(cx - GH, FH);
+      g.moveTo(cx + GH, 0); g.lineTo(FW, 0); g.lineTo(FW, FH); g.lineTo(cx + GH, FH); g.stroke();
+      g.shadowBlur = 0; g.lineWidth = 4;
+      g.strokeStyle = C.gold; g.beginPath(); g.moveTo(cx - GH, -3); g.lineTo(cx + GH, -3); g.stroke();
+      g.strokeStyle = C.danger; g.beginPath(); g.moveTo(cx - GH, FH + 3); g.lineTo(cx + GH, FH + 3); g.stroke();
+
+      g.fillStyle = C.danger; g.beginPath(); g.arc(a.x, a.y, MR, 0, 6.283); g.fill();
+      g.fillStyle = C.void; g.beginPath(); g.arc(a.x, a.y, 9, 0, 6.283); g.fill();
+      g.fillStyle = api.state === 'over' ? C.dim : C.coin; g.beginPath(); g.arc(m.x, m.y, MR, 0, 6.283); g.fill();
+      g.fillStyle = C.orange; g.beginPath(); g.arc(m.x, m.y, 9, 0, 6.283); g.fill();
+      g.shadowColor = C.neon; g.shadowBlur = 12; g.fillStyle = C.ink;
+      g.beginPath(); g.arc(p.x, p.y, PR, 0, 6.283); g.fill();
+      g.shadowBlur = 0;
+      g.restore();
+    }
+  });
+})();
+</script>
+</body>
+</html>

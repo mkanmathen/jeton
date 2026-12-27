@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 250" role="img" aria-label="Bir platformdan diğerine yay çizerek atlayan turuncu küp">
+<rect width="400" height="250" fill="#0b0a1f"/>
+<g stroke="#0b0a1f" stroke-width="1.5">
+<path d="M40 175l60-25 60 25-60 25z" fill="#8f6bff"/><path d="M40 175v75h60v-50zM160 175v75h-60v-50z" fill="#2d2a6b"/>
+<path d="M250 120l45-19 45 19-45 19z" fill="#4fd8ff"/><path d="M250 120v130h45V139zM340 120v130h-45V139z" fill="#1a1750"/>
+</g>
+<ellipse cx="295" cy="120" rx="10" ry="4" fill="#ffe066"/>
+<path d="M105 160Q190 -10 285 100" stroke="#ffe066" stroke-width="2" stroke-dasharray="5 7" fill="none"/>
+<g transform="rotate(-24 200 62)"><path d="M182 44h36v36h-36z" fill="#ffb238"/><path d="M182 44l8-8h36l-8 8z" fill="#ffe066"/><path d="M218 44l8-8v36l-8 8z" fill="#ff6a3d"/></g>
+</svg>

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 250" role="img" aria-label="Zeminle tavan arasında dikenlerden kaçan turuncu kare">
+<rect width="400" height="250" fill="#0b0a1f"/>
+<g stroke="#2d2a6b"><path d="M60 50v150M120 50v150M180 50v150M240 50v150M300 50v150M360 50v150"/></g>
+<rect width="400" height="50" fill="#1a1750"/><rect y="200" width="400" height="50" fill="#1a1750"/>
+<path d="M0 50h400M0 200h400" stroke="#4fd8ff" stroke-width="3"/>
+<rect x="300" y="198" width="60" height="52" fill="#0b0a1f"/>
+<g fill="#ff3d7f"><path d="M150 200l15-30 15 30zM180 200l15-30 15 30z"/><rect x="250" y="50" width="40" height="60"/><path d="M40 50l15 30 15-30z"/></g>
+<path d="M105 180q10-70 60-95" fill="none" stroke="#ffb238" stroke-width="3" stroke-dasharray="6 8" opacity=".6"/>
+<rect x="165" y="52" width="32" height="32" fill="#ffb238"/>
+<rect x="185" y="68" width="7" height="7" fill="#0b0a1f"/>
+</svg>

@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hız pisti · Jeton</title>
+<meta name="description" content="Gece otoyolunda trafiğin arasından süzül, araçları solla, hız hep artar. Tarayıcıda oynanan ücretsiz 3D yarış oyunu.">
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../ortak/jeton.css">
+</head>
+<body>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="../../ortak/jeton.js"></script>
+<script>
+(function () {
+  'use strict';
+  var C = Jeton.colors, LANES = [-4.5, -1.5, 1.5, 4.5], EDGE = 5.1, FAR = -115, DASH = 8, LAMP = 24;
+  var view, car, dashes, lamps, bodyGeo, cabGeo, lightGeo, trafficMats;
+  var cars = [], pool = [];             // traffic: { x, z, passed, mesh }; all at one speed, so gaps never close
+  var x = 0, tx = 0, vxs = 0, keyDrive = false, speed = 28, scroll = 0, rowD = 20, passed = 0;
+
+  function makeCar(body, cab, light) {
+    var g = new THREE.Group(), b = new THREE.Mesh(bodyGeo, body), c = new THREE.Mesh(cabGeo, cab), i;
+    b.position.y = 0.55; c.position.set(0, 1.05, 0.2); g.add(b); g.add(c);
+    for (i = -1; i <= 1; i += 2) { var l = new THREE.Mesh(lightGeo, light); l.position.set(i * 0.55, 0.6, 1.81); g.add(l); }
+    return g;
+  }
+  function spawnRow(api, z, count) {    // one or two cars side by side; two lanes always stay open
+    var free = [0, 1, 2, 3];
+    for (var n = 0; n < count; n++) {
+      var lane = free.splice(Math.floor(Math.random() * free.length), 1)[0];
+      var m = pool.pop() || makeCar(trafficMats[0], trafficMats[1], trafficMats[2]);
+      view.scene.add(m);
+      cars.push({ x: LANES[lane], z: z + api.rnd(-2, 2), passed: false, mesh: m });
+    }
+  }
+  function steerTo(api) { tx = api.clamp((api.pointer.x / api.width - 0.5) * 2 * EDGE * 1.2, -EDGE, EDGE); keyDrive = false; }
+
+  Jeton.game({
+    id: 'hiz-pisti',
+    mode: '3d',
+    title: 'Hız pisti',
+    description: 'Gece otoyolunda yavaş giden araçların arasından geç. Her sollama bir puan; hız ve trafik gittikçe artar.',
+    controls: ['<b>Fare ya da parmak</b> arabayı sağa sola kaydırır', '<b>Ok tuşları / A D</b> klavyeyle oynamak için'],
+    stats: [{ id: 'hiz', label: 'km/sa' }],
+    music: { preset: 0, bpm: 122 },
+
+    init: function (api) {
+      view = Jeton.three(api, { fov: 60, fogNear: 30, fogFar: 125 });
+      var road = new THREE.Mesh(new THREE.PlaneGeometry(12.6, 320), new THREE.MeshStandardMaterial({ color: C.wall, roughness: 0.95 }));
+      road.rotation.x = -Math.PI / 2; road.position.z = -130; view.scene.add(road);
+      var edgeGeo = new THREE.BoxGeometry(0.16, 0.06, 320), neon = new THREE.MeshBasicMaterial({ color: C.neon }), i, z;
+      for (i = -1; i <= 1; i += 2) { var e = new THREE.Mesh(edgeGeo, neon); e.position.set(i * 6.2, 0.03, -130); view.scene.add(e); }
+      // lane dashes and roadside lamps repeat, so each group only slides forward by one period
+      dashes = new THREE.Group(); view.scene.add(dashes);
+      var dashGeo = new THREE.BoxGeometry(0.14, 0.04, 3), dashMat = new THREE.MeshBasicMaterial({ color: C.dim });
+      for (z = -152; z <= 16; z += DASH) for (i = -1; i <= 1; i++) { var d = new THREE.Mesh(dashGeo, dashMat); d.position.set(i * 3, 0.02, z); dashes.add(d); }
+      lamps = new THREE.Group(); view.scene.add(lamps);
+      var poleGeo = new THREE.BoxGeometry(0.16, 4.4, 0.16), poleMat = new THREE.MeshStandardMaterial({ color: C.line });
+      var headGeo = new THREE.BoxGeometry(1.5, 0.16, 0.4), headMat = new THREE.MeshBasicMaterial({ color: C.violet });
+      for (z = -144; z <= 24; z += LAMP) for (i = -1; i <= 1; i += 2) {
+        var pole = new THREE.Mesh(poleGeo, poleMat), head = new THREE.Mesh(headGeo, headMat);
+        pole.position.set(i * 7.6, 2.2, z); head.position.set(i * 7, 4.4, z); lamps.add(pole); lamps.add(head);
+      }
+      bodyGeo = new THREE.BoxGeometry(1.7, 0.6, 3.6); cabGeo = new THREE.BoxGeometry(1.4, 0.5, 1.7); lightGeo = new THREE.BoxGeometry(0.4, 0.16, 0.06);
+      trafficMats = [
+        new THREE.MeshStandardMaterial({ color: C.danger, emissive: C.danger, emissiveIntensity: 0.3, roughness: 0.5 }),
+        new THREE.MeshStandardMaterial({ color: C.line, roughness: 0.6 }),
+        new THREE.MeshBasicMaterial({ color: C.ink })
+      ];
+      car = makeCar(
+        new THREE.MeshStandardMaterial({ color: C.coin, emissive: C.coin, emissiveIntensity: 0.25, roughness: 0.4 }),
+        new THREE.MeshStandardMaterial({ color: C.orange, roughness: 0.5 }),
+        new THREE.MeshBasicMaterial({ color: C.neon })
+      );
+      view.scene.add(car);
+    },
+
+    reset: function (api) {
+      cars.forEach(function (c) { view.scene.remove(c.mesh); pool.push(c.mesh); });
+      cars.length = 0;
+      x = 0; tx = 0; vxs = 0; keyDrive = false; speed = 28; rowD = 20; passed = 0;
+      spawnRow(api, -60, 1); spawnRow(api, -95, 1);
+      api.setStat('hiz', Math.round(speed * 3));
+    },
+    onPointerMove: function (api) { if (api.pointer.type === 'mouse' || api.pointer.down) steerTo(api); },
+    onPointerDown: function (api) { steerTo(api); },
+
+    idle: function (dt) { scroll += 18 * dt; },
+    update: function (dt, api) {
+      api.intensity = Math.min(1, api.time / 80);
+      speed = Math.min(95, 28 + api.time * 0.45);
+      var rel = speed * 0.55;             // how fast traffic comes towards us
+      scroll += speed * dt;
+
+      var ax = api.axisX();
+      if (ax) { tx = api.clamp(x + ax * 2.2, -EDGE, EDGE); keyDrive = true; }
+      else if (keyDrive) { tx = x; keyDrive = false; }
+      var want = api.clamp((tx - x) * 7, -16, 16);
+      vxs += (want - vxs) * Math.min(1, 10 * dt);
+      x = api.clamp(x + vxs * dt, -EDGE, EDGE);
+
+      rowD -= rel * dt;
+      if (rowD <= 0) {
+        rowD = Math.max(17, 34 - api.time * 0.2);
+        spawnRow(api, FAR, api.time > 10 && Math.random() < 0.3 + 0.45 * api.intensity ? 2 : 1);
+      }
+      for (var i = cars.length - 1; i >= 0; i--) {
+        var c = cars[i]; c.z += rel * dt;
+        if (Math.abs(c.x - x) < 1.6 && Math.abs(c.z) < 3.45) {
+          api.gameOver({ title: 'Çarptın!', text: passed + ' araç solladın.' }); return;
+        }
+        if (!c.passed && c.z > 3.6) { c.passed = true; passed++; api.addScore(1); api.sfx.pass(); }
+        if (c.z > 18) { view.scene.remove(c.mesh); pool.push(c.mesh); cars.splice(i, 1); }
+      }
+      api.setStat('hiz', Math.round(speed * 3));
+    },
+
+    draw: function (api) {
+      dashes.position.z = scroll % DASH; lamps.position.z = scroll % LAMP;
+      car.position.x = x; car.rotation.y = -vxs * 0.012; car.rotation.z = -vxs * 0.006;
+      for (var i = 0; i < cars.length; i++) cars[i].mesh.position.set(cars[i].x, 0, cars[i].z);
+      var k = Math.max(1, 1 / view.camera.aspect);        // higher and further back on narrow screens
+      view.camera.position.set(x * 0.6, 0.5 + 5 * k, 9 * k); view.camera.lookAt(x * 0.6, 0.5, -14);
+      view.render();
+    }
+  });
+})();
+</script>
+</body>
+</html>

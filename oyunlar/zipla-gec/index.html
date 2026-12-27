@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zıpla geç · Jeton</title>
+<meta name="description" content="Koşan kareyi tek tuşla zıplat, dikenleri ve direkleri aş, çubukların altından geç, altınları topla. Ücretsiz tarayıcı oyunu.">
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../ortak/jeton.css">
+</head>
+<body>
+<script src="../../ortak/jeton.js"></script>
+<script>
+(function () {
+  'use strict';
+  var C = Jeton.colors, S = 30, G = 2000, BAR_Y = 42, BAR_H = 14;
+  // py: height of the square's bottom above the ground (up is positive)
+  var py = 0, vy = 0, onGround = true, airJump = false, holdT = 0, buf = 0, rot = 0;
+  var obs = [], coins = [], spawnIn = 0, dist = 0, speed = 0, picked = 0;
+
+  function lay(api) { return { gy: Math.min(api.height - 56, 90 + (api.height - 90) * 0.72), px: Math.max(60, api.width * 0.2) }; }
+  function jump(api) {
+    if (onGround) { vy = 620; onGround = false; airJump = true; holdT = 0.22; api.sfx.jump(); }
+    else if (airJump) { vy = 560; airJump = false; holdT = 0.12; api.sfx.tone('square', 420, 840, 0.12, 0.16); }
+    else buf = 0.12;                 // pressed just before landing: jump as soon as it lands
+  }
+  function spawn(api) {
+    var t = api.time, n = api.intensity, r = Math.random(), kind = 'spike', i;
+    if (t > 6 && r < 0.3) kind = 'post'; else if (t > 12 && r < 0.55) kind = 'bar';
+    var o = { x: api.width + 40 + (kind === 'bar' ? speed * 0.2 : 0), kind: kind, w: 22, h: 28 };
+    // a row of spikes is never wider than a short hop can clear at the current speed
+    if (kind === 'spike') o.w = 26 * Math.max(1, Math.min(1 + Math.floor(api.rnd(0, 1.2 + 1.8 * n)), Math.floor((speed * 0.62 - 60) / 26)));
+    else if (kind === 'post') o.h = api.rnd(60, 82);
+    else o.w = api.rnd(90, 150);
+    obs.push(o);
+    if (Math.random() < 0.65 && coins.length < 40) {
+      if (kind === 'bar') for (i = 0; i < 4; i++) coins.push({ x: o.x + o.w / 2 + (i - 1.5) * 30, y: 15 });
+      else {                         // an arc that follows a jump over the obstacle
+        var peak = kind === 'post' ? o.h + 48 : 92, gap = Math.max(22, speed * 0.12);
+        for (i = -2; i <= 2; i++) coins.push({ x: o.x + o.w / 2 + i * gap, y: peak - i * i * 14 });
+      }
+    }
+    spawnIn = (o.x - api.width - 40) + o.w + speed * api.rnd(1.0 - 0.25 * n, 1.45 - 0.45 * n);
+  }
+
+  Jeton.game({
+    id: 'zipla-gec',
+    title: 'Zıpla geç',
+    description: 'Kare kendi koşar, sen zıplatırsın. Dikenleri ve direkleri aş, çubukların altından geç, altınları topla.',
+    controls: ['<b>Tıkla, dokun ya da Boşluk</b> zıplatır', '<b>Basılı tut</b> daha yükseğe çıkar', '<b>Havada bir kez daha</b> zıplayabilirsin'],
+    stats: [{ id: 'altin', label: 'Altın' }],
+    music: { preset: 0, bpm: 120 },
+
+    reset: function (api) {
+      py = 0; vy = 0; onGround = true; airJump = false; holdT = 0; buf = 0; rot = 0;
+      obs = []; coins = []; spawnIn = 380; dist = 0; speed = 0; picked = 0;
+      api.setStat('altin', 0);
+    },
+    onKey: function (k, api) { if (k === 'space' || k === 'ArrowUp' || k === 'w') jump(api); },
+    onPointerDown: function (api) { jump(api); },
+
+    update: function (dt, api) {
+      var L = lay(api), i, o, k = api.keys;
+      api.intensity = Math.min(1, api.time / 90);
+      speed = (330 + 300 * api.intensity + Math.max(0, api.time - 90) * 2) * api.clamp(api.width / 800, 0.62, 1);
+      dist += speed * dt;
+      spawnIn -= speed * dt;
+      if (spawnIn <= 0) spawn(api);
+
+      buf -= dt;
+      if (buf > 0 && onGround) { buf = 0; jump(api); }
+      var held = k.space || k.ArrowUp || k.w || api.pointer.down, grav = G;
+      if (held && vy > 0 && holdT > 0) { grav = G * 0.45; holdT -= dt; } else holdT = 0;   // holding stretches the rise
+      vy -= grav * dt; py += vy * dt;
+      if (py <= 0) { py = 0; vy = 0; onGround = true; rot = 0; }
+      else rot += 7 * dt;
+
+      var x0 = L.px - S / 2 + 3, x1 = L.px + S / 2 - 3, y0 = py + 2, y1 = py + S - 2;
+      for (i = obs.length - 1; i >= 0; i--) {
+        o = obs[i]; o.x -= speed * dt;
+        if (o.x + o.w < -40) { obs.splice(i, 1); continue; }
+        var inset = o.kind === 'spike' ? 5 : 0;
+        if (x1 < o.x + inset || x0 > o.x + o.w - inset) continue;
+        var lo = o.kind === 'bar' ? BAR_Y : 0, hi = o.kind === 'bar' ? BAR_Y + BAR_H : o.h - (o.kind === 'spike' ? 8 : 0);
+        if (y1 > lo && y0 < hi) {
+          api.gameOver({ title: 'Çarptın!', text: o.kind === 'bar' ? 'Çubuğun altından geçmen gerekiyordu.' : picked + ' altın topladın.' }); return;
+        }
+      }
+      for (i = coins.length - 1; i >= 0; i--) {
+        var c = coins[i]; c.x -= speed * dt;
+        if (Math.abs(c.x - L.px) < 24 && Math.abs(c.y - (py + S / 2)) < 26) { coins.splice(i, 1); picked++; api.setStat('altin', picked); api.sfx.pick(); continue; }
+        if (c.x < -20) coins.splice(i, 1);
+      }
+      api.setScore(dist / 20 + picked * 5);
+    },
+
+    draw: function (api) {
+      var g = api.ctx, w = api.width, h = api.height, L = lay(api), gy = L.gy, i, o, x;
+      g.fillStyle = C.void; g.fillRect(0, 0, w, h);
+      g.strokeStyle = C.line; g.lineWidth = 1; g.beginPath();
+      for (x = -((dist * 0.4) % 70); x < w; x += 70) { g.moveTo(x, 90); g.lineTo(x, gy); }
+      g.stroke();
+      g.fillStyle = C.wall; g.fillRect(0, gy, w, h - gy);
+      g.strokeStyle = C.line; g.lineWidth = 2; g.beginPath();
+      for (x = -(dist % 46); x < w; x += 46) { g.moveTo(x + 14, gy + 4); g.lineTo(x, gy + 22); }
+      g.stroke();
+      g.strokeStyle = C.neon; g.shadowColor = C.neon; g.shadowBlur = 8;
+      g.beginPath(); g.moveTo(0, gy); g.lineTo(w, gy); g.stroke(); g.shadowBlur = 0;
+
+      g.fillStyle = C.danger;
+      for (i = 0; i < obs.length; i++) {
+        o = obs[i];
+        if (o.kind === 'post') g.fillRect(o.x, gy - o.h, o.w, o.h);
+        else if (o.kind === 'bar') {
+          g.fillRect(o.x, gy - BAR_Y - BAR_H, o.w, BAR_H);
+          g.fillRect(o.x + 6, 90, 2, gy - BAR_Y - BAR_H - 90); g.fillRect(o.x + o.w - 8, 90, 2, gy - BAR_Y - BAR_H - 90);   // it hangs from above
+        } else {
+          g.beginPath();
+          for (x = o.x; x < o.x + o.w - 1; x += 26) { g.moveTo(x, gy); g.lineTo(x + 13, gy - o.h); g.lineTo(x + 26, gy); }
+          g.fill();
+        }
+      }
+      g.fillStyle = C.gold; g.shadowColor = C.gold; g.shadowBlur = 8;
+      for (i = 0; i < coins.length; i++) { g.beginPath(); g.arc(coins[i].x, gy - coins[i].y, 7, 0, 6.283); g.fill(); }
+      g.shadowBlur = 0;
+
+      g.save();
+      g.translate(L.px, gy - py - S / 2); g.rotate(rot);
+      g.fillStyle = api.state === 'over' ? C.danger : C.coin; g.shadowColor = g.fillStyle; g.shadowBlur = 12;
+      g.fillRect(-S / 2, -S / 2, S, S);
+      g.shadowBlur = 0; g.fillStyle = C.void; g.fillRect(4, -8, 6, 6);
+      g.restore();
+    }
+  });
+})();
+</script>
+</body>
+</html>

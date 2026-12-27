@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 250" role="img" aria-label="Dört sütunda inen renkli bloklar ve alttan ateş eden renkli top">
+<rect width="400" height="250" fill="#0b0a1f"/>
+<path d="M80 0h60v250H80z" fill="#1a1750" opacity=".5"/>
+<g stroke="#2d2a6b"><path d="M80 0v250M140 0v250M200 0v250M260 0v250M320 0v250"/></g>
+<path d="M80 196h240" stroke="#ff3d7f" stroke-width="2"/>
+<path d="M85 60h50v22H85z" fill="#4fd8ff"/><path d="M145 110h50v22h-50z" fill="#ffe066"/><path d="M205 30h50v22h-50z" fill="#5dfc9b"/><path d="M265 136h50v22h-50z" fill="#8f6bff"/><path d="M145 24h50v22h-50z" fill="#5dfc9b"/>
+<path d="M107 104h6v26h-6z" fill="#4fd8ff"/>
+<path d="M104 186h12v30h-12z" fill="#4fd8ff"/><circle cx="110" cy="224" r="17" fill="#4fd8ff"/>
+<path d="M92 236a21 21 0 0 0 36 0" fill="none" stroke="#ff6a3d" stroke-width="4"/>
+</svg>

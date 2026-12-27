@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 250" role="img" aria-label="Üst üste dizilmiş renkli katlardan bir kule ve üstünde kayan yeni kat">
+<rect width="400" height="250" fill="#0b0a1f"/>
+<path d="M140 215l60-25 60 25v35H140z" fill="#1a1750"/>
+<g stroke="#0b0a1f" stroke-width="1.5">
+<path d="M140 195l60-25 60 25-60 25zM140 195v20l60 25v-20zM260 195v20l-60 25v-20z" fill="#8f6bff"/>
+<path d="M146 172l56-23 56 23-56 23zM146 172v20l56 23v-20zM258 172v20l-56 23v-20z" fill="#4fd8ff"/>
+<path d="M150 150l52-21 52 21-52 21zM150 150v20l52 21v-20zM254 150v20l-52 21v-20z" fill="#5dfc9b"/>
+<path d="M158 128l46-19 46 19-46 19zM158 128v20l46 19v-20zM250 128v20l-46 19v-20z" fill="#ffe066"/>
+<path d="M160 106l44-18 44 18-44 18zM160 106v20l44 18v-20zM248 106v20l-44 18v-20z" fill="#ffb238"/>
+<path d="M215 70l44-18 44 18-44 18zM215 70v20l44 18V88zM303 70v20l-44 18V88z" fill="#ff6a3d"/>
+</g>
+<path d="M330 60l22 9M335 82l20 8" stroke="#4fd8ff" stroke-width="2" opacity=".7"/>
+<path d="M300 150l26 11-14 6-12-5z" fill="#ffb238" opacity=".7"/>
+</svg>

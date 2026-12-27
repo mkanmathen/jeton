@@ -1,0 +1,9 @@
+{
+  "slug": "blok-yerlestirme",
+  "title": "Blok yerleştirme",
+  "description": "Parçaları tahtaya sürükle, satır ve sütunları doldurup temizle. Yer kalmayınca oyun biter.",
+  "tags": [
+    "2D",
+    "Fare · klavye · dokunmatik"
+  ]
+}

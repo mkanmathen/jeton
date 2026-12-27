@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 250" role="img" aria-label="Sekiz kenarlı mor tünelin zemininde yuvarlanan turuncu top, boşluk ve pembe blok">
+<rect width="400" height="250" fill="#0b0a1f"/>
+<path d="M141 0h118l141 58v134L259 250H141L0 192V58z" fill="#2d2a6b"/>
+<path d="M141 0l34 65h50l34-65zM400 58l-140 42v50l140 42zM0 58l140 42v50L0 192z" fill="#8f6bff"/>
+<path d="M141 250l34-65h50l34 65z" fill="#8f6bff"/>
+<path d="M175 65h50l35 35v50l-35 35h-50l-35-35v-50z" fill="#0b0a1f"/>
+<path d="M0 192l140-42 35 35-34 65z" fill="#0b0a1f"/>
+<g stroke="#0b0a1f" stroke-width="2" fill="none"><path d="M141 0l34 65M259 0l-34 65M400 58l-140 42M400 192l-140-42M259 250l-34-65M141 250l34-65M0 58l140 42M0 192l140-42"/></g>
+<path d="M275 160l40 12v26l-40-18z" fill="#ff3d7f"/>
+<circle cx="200" cy="222" r="15" fill="#ffb238"/>
+</svg>

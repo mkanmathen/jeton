@@ -1,0 +1,10 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8"><title>Jeton galeri</title>
+<style>body{margin:0;background:#000;display:flex;flex-wrap:wrap}iframe{width:25%;height:250px;border:1px solid #333;box-sizing:border-box}</style></head>
+<body><script>
+// Shows several games side by side, started. Usage: araclar/galeri.html?oyunlar=slug1,slug2
+(new URLSearchParams(location.search).get('oyunlar') || '').split(',').filter(Boolean).forEach(function (slug) {
+  var f = document.createElement('iframe'); f.src = '../oyunlar/' + slug + '/'; document.body.appendChild(f);
+  f.onload = function () { setTimeout(function () { try { f.contentWindow.Jeton.start(); } catch (e) {} }, 600); };
+});
+</script></body></html>

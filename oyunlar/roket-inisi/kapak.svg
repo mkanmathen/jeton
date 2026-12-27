@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 250" role="img" aria-label="Engebeli arazideki neon piste alev püskürterek inen turuncu roket">
+<rect width="400" height="250" fill="#0b0a1f"/>
+<g fill="#2d2a6b"><circle cx="50" cy="40" r="2"/><circle cx="120" cy="80" r="2"/><circle cx="310" cy="30" r="2"/><circle cx="350" cy="100" r="2"/><circle cx="260" cy="70" r="2"/><circle cx="80" cy="130" r="2"/></g>
+<path d="M0 190l40-30 40 44 50-52 40 38h90l40-46 50 30 50-40v116H0z" fill="#1a1750" stroke="#2d2a6b" stroke-width="2.5" stroke-linejoin="round"/>
+<path d="M170 190h90" stroke="#4fd8ff" stroke-width="6"/>
+<path d="M168 180h5v10h-5zM257 180h5v10h-5z" fill="#ffe066"/>
+<g transform="translate(228 104) rotate(-14)">
+<path d="M-9 16L0 50l9-34z" fill="#ffe066"/>
+<path d="M-9 12l-8 14M9 12l8 14" stroke="#ff6a3d" stroke-width="5" stroke-linecap="round"/>
+<path d="M0-30l13 20v26h-26v-26z" fill="#ffb238"/>
+<circle cy="-4" r="6" fill="#4fd8ff"/>
+</g>
+<path d="M24 30h12v90H24z" fill="#1a1750"/><path d="M24 78h12v42H24z" fill="#5dfc9b"/><path d="M20 66h20v3H20z" fill="#f3f0ff"/>
+</svg>

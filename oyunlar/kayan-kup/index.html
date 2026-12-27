@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kayan küp · Jeton</title>
+<meta name="description" content="Dar ve dönemeçli yolda kayan küpün yönünü tek tuşla değiştir, elmasları topla. Tarayıcıda oynanan ücretsiz 3D oyun.">
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../ortak/jeton.css">
+</head>
+<body>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="../../ortak/jeton.js"></script>
+<script>
+(function () {
+  'use strict';
+  var C = Jeton.colors;
+  var view, cube, tiles = [], tilePool = [], gemPool = [], map = {}, tileGeo, tileMat, gemGeo, gemMat;
+  // The path lives on a grid: ix grows along +x, iz grows along -z. dir 0 moves in x, dir 1 in z.
+  var gx, gz, genDir, segLeft, order, dir, px, pz, speed, curOrder, gems, falling, fallY, camX, camZ, spin = 0;
+
+  function freeGem(t) { if (t.gem) { view.scene.remove(t.gem); gemPool.push(t.gem); t.gem = null; } }
+  function addTile(ix, iz, n, withGem) {
+    var key = ix + ',' + iz; if (map[key]) return;
+    var t = tilePool.pop() || { mesh: new THREE.Mesh(tileGeo, tileMat), gem: null };
+    t.n = n; t.y = 0; t.drop = false; t.key = key;
+    t.mesh.position.set(ix, -0.2, -iz);
+    if (withGem) { t.gem = gemPool.pop() || new THREE.Mesh(gemGeo, gemMat); t.gem.position.set(ix, 0.5, -iz); view.scene.add(t.gem); }
+    view.scene.add(t.mesh); tiles.push(t); map[key] = t;
+  }
+  // Keep about forty tiles ahead of the cube; straight runs get a random length, then the path turns.
+  function extend(api) {
+    while (order < curOrder + 40) {
+      if (segLeft <= 0) { genDir = 1 - genDir; segLeft = (api.intensity > 0.6 ? 3 : 2) + Math.floor(api.rnd(0, 4)); }
+      if (genDir === 0) gx++; else gz++;
+      segLeft--; order++;
+      addTile(gx, gz, order, order > 6 && Math.random() < 0.14);
+    }
+  }
+  function turn(api) { if (!falling) { dir = 1 - dir; api.sfx.tick(); } }
+
+  Jeton.game({
+    id: 'kayan-kup',
+    mode: '3d',
+    title: 'Kayan küp',
+    description: 'Küp dar yolda kendi kendine kayar. Yol döndüğünde dokun ve yön değiştir; yoldan düşme, elmasları topla.',
+    controls: ['<b>Tıklamak, dokunmak ya da Boşluk</b> küpün yönünü değiştirir'],
+    stats: [{ id: 'elmas', label: 'Elmas' }],
+    music: { preset: 4, bpm: 118 },
+
+    init: function (api) {
+      view = Jeton.three(api, { fov: 38, fogNear: 40, fogFar: 82 });
+      tileGeo = new THREE.BoxGeometry(0.96, 0.4, 0.96);
+      tileMat = new THREE.MeshStandardMaterial({ color: C.violet, emissive: C.violet, emissiveIntensity: 0.15, roughness: 0.7 });
+      gemGeo = new THREE.OctahedronGeometry(0.26);
+      gemMat = new THREE.MeshStandardMaterial({ color: C.gold, emissive: C.gold, emissiveIntensity: 0.9, flatShading: true });
+      cube = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, 0.5), new THREE.MeshStandardMaterial({ color: C.coin, emissive: C.coin, emissiveIntensity: 0.35, roughness: 0.4 }));
+      view.scene.add(cube);
+    },
+
+    reset: function (api) {
+      tiles.forEach(function (t) { freeGem(t); view.scene.remove(t.mesh); tilePool.push(t); });
+      tiles.length = 0; map = {};
+      for (var ix = -1; ix <= 1; ix++) for (var iz = -1; iz <= 1; iz++) addTile(ix, iz, 0, false);   // starting pad
+      gx = 1; gz = 0; genDir = 0; segLeft = 8; order = 0; curOrder = 0;
+      dir = 0; px = 0; pz = 0; speed = 3.2; gems = 0; falling = false; fallY = 0; camX = 0; camZ = 0;
+      api.setStat('elmas', 0);
+      extend(api);
+    },
+
+    onKey: function (k, api) { if (k === 'space' || k === 'ArrowUp') turn(api); },
+    onPointerDown: function (api) { turn(api); },
+
+    update: function (dt, api) {
+      api.intensity = Math.min(1, api.time / 100);
+      speed = 3.2 + 2.6 * api.intensity;
+      if (dir === 0) px += speed * dt; else pz += speed * dt;
+      var f = Math.min(1, 4 * dt); camX += (px - camX) * f; camZ += (pz - camZ) * f;
+
+      var t = map[Math.round(px) + ',' + Math.round(pz)];   // the tile under the cube's centre
+      if (!t) { falling = true; api.gameOver({ title: 'Düştün!', text: gems + ' elmas topladın.' }); return; }
+      if (t.n > curOrder) curOrder = t.n;
+      if (t.gem) { freeGem(t); gems++; api.setStat('elmas', gems); api.sfx.pick(); }
+      api.setScore(curOrder + gems * 5);
+      extend(api);
+
+      for (var i = tiles.length - 1; i >= 0; i--) {         // tiles left behind fall away
+        var o = tiles[i];
+        if (!o.drop && o.n < curOrder - 3) { o.drop = true; delete map[o.key]; freeGem(o); }
+        if (o.drop) {
+          o.y -= 7 * dt; o.mesh.position.y = -0.2 + o.y;
+          if (o.y < -8) { view.scene.remove(o.mesh); tilePool.push(o); tiles.splice(i, 1); }
+        }
+      }
+    },
+
+    draw: function (api) {
+      if (falling && fallY > -14) fallY -= 0.22;
+      cube.position.set(px, 0.25 + fallY, -pz);
+      spin += 0.04;
+      for (var i = 0; i < tiles.length; i++) if (tiles[i].gem) tiles[i].gem.rotation.y = spin;
+      // the camera looks from behind-left and above, so both travel directions run up the screen
+      var k = api.clamp(0.9 / (api.width / api.height), 1, 1.5), lx = camX + 2.5, lz = -camZ - 2.5;
+      view.camera.position.set(lx - 12 * k, 15 * k, lz + 12 * k); view.camera.lookAt(lx, 0, lz);
+      view.render();
+    }
+  });
+})();
+</script>
+</body>
+</html>

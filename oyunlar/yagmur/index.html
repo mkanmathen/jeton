@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Yağmur · Jeton</title>
+<meta name="description" content="Düşen pembe damlalardan kaç, altın yıldızları topla. Tarayıcıda oynanan ücretsiz refleks oyunu.">
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../ortak/jeton.css">
+</head>
+<body>
+<script src="../../ortak/jeton.js"></script>
+<script>
+(function () {
+  'use strict';
+  var C = Jeton.colors;
+  var px, drops, stars, spawnT, starT, picked;
+
+  Jeton.game({
+    id: 'yagmur',
+    title: 'Yağmur',
+    description: 'Pembe damlalardan kaç, altın yıldızları topla. Yağmur gittikçe sıklaşır.',
+    controls: ['<b>Fare ya da parmak</b> sağa sola taşır', '<b>Ok tuşları / A D</b> klavyeyle oynamak için'],
+    stats: [{ id: 'yildiz', label: 'Yıldız' }],
+    music: { preset: 1, bpm: 108 },
+
+    reset: function (api) {
+      px = api.width / 2; drops = []; stars = []; spawnT = 0.6; starT = 2; picked = 0;
+      api.setStat('yildiz', 0);
+    },
+    onPointerMove: function (api) { px = api.pointer.x; },
+    onPointerDown: function (api) { px = api.pointer.x; },
+
+    update: function (dt, api) {
+      var w = api.width, h = api.height, floor = h - 40, r = 16;
+      api.intensity = Math.min(1, api.time / 90);
+      px = api.clamp(px + api.axisX() * 520 * dt, r, w - r);
+
+      spawnT -= dt;
+      if (spawnT <= 0) {
+        spawnT = 0.55 - 0.4 * api.intensity;
+        drops.push({ x: api.rnd(10, w - 10), y: -20, v: api.rnd(220, 320) + 320 * api.intensity, r: api.rnd(7, 12) });
+      }
+      starT -= dt;
+      if (starT <= 0) { starT = api.rnd(1.5, 3); stars.push({ x: api.rnd(20, w - 20), y: -20, v: 180 }); }
+
+      for (var i = drops.length - 1; i >= 0; i--) {
+        var d = drops[i]; d.y += d.v * dt;
+        var dx = d.x - px, dy = d.y - (floor - r);
+        if (dx * dx + dy * dy < (d.r + r - 3) * (d.r + r - 3)) { api.gameOver({ title: 'Islandın!', text: picked + ' yıldız topladın.' }); return; }
+        if (d.y > h + 30) drops.splice(i, 1);
+      }
+      for (i = stars.length - 1; i >= 0; i--) {
+        var s = stars[i]; s.y += s.v * dt;
+        var sx = s.x - px, sy = s.y - (floor - r);
+        if (sx * sx + sy * sy < 34 * 34) { stars.splice(i, 1); picked++; api.setStat('yildiz', picked); api.sfx.pick(); continue; }
+        if (s.y > h + 30) stars.splice(i, 1);
+      }
+      api.setScore(picked * 10 + api.time * 2);
+    },
+
+    draw: function (api) {
+      var g = api.ctx, w = api.width, h = api.height, floor = h - 40, i;
+      g.fillStyle = C.void; g.fillRect(0, 0, w, h);
+      g.strokeStyle = C.line; g.lineWidth = 1;
+      for (var x = 0; x < w; x += 48) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); }
+      g.strokeStyle = C.neon; g.lineWidth = 2; g.beginPath(); g.moveTo(0, floor); g.lineTo(w, floor); g.stroke();
+      g.fillStyle = C.danger;
+      for (i = 0; i < drops.length; i++) { g.beginPath(); g.arc(drops[i].x, drops[i].y, drops[i].r, 0, 6.283); g.fill(); }
+      g.fillStyle = C.gold;
+      for (i = 0; i < stars.length; i++) {
+        var s = stars[i]; g.beginPath(); g.moveTo(s.x, s.y - 12); g.lineTo(s.x + 9, s.y); g.lineTo(s.x, s.y + 12); g.lineTo(s.x - 9, s.y); g.closePath(); g.fill();
+      }
+      g.fillStyle = api.state === 'over' ? C.danger : C.coin;
+      g.beginPath(); g.arc(px, floor - 16, 16, 0, 6.283); g.fill();
+    }
+  });
+})();
+</script>
+</body>
+</html>

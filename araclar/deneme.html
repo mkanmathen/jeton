@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8"><title>Jeton deneme</title>
+<style>body{font:14px monospace;background:#111;color:#eee;margin:12px}iframe{width:480px;height:360px;border:1px solid #444;margin:4px}#out{white-space:pre-wrap}</style></head>
+<body>
+<div id="frames"></div><div id="out">calisiyor</div>
+<script>
+// Opens every game in an iframe, starts it, presses random keys and moves the pointer for a few seconds,
+// then lists script errors. Usage: araclar/deneme.html?oyunlar=slug1,slug2
+(async function () {
+  var list = (new URLSearchParams(location.search).get('oyunlar') || '').split(',').filter(Boolean);
+  var secs = parseFloat(new URLSearchParams(location.search).get('sure') || '6');
+  var out = document.getElementById('out'), frames = document.getElementById('frames'), results = [];
+  var KEYS = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' ', 'a', 'd', 'w', 's'];
+  function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  async function run(slug) {
+    var f = document.createElement('iframe'); f.src = '../oyunlar/' + slug + '/'; frames.appendChild(f);
+    await new Promise(function (r) { f.onload = r; setTimeout(r, 8000); });
+    await wait(700);
+    var w = f.contentWindow, res = { slug: slug, errors: [], plays: 0, maxScore: 0, kit: !!(w.Jeton && w.Jeton._api) };
+    if (res.kit) {
+      var api = w.Jeton._api, c = w.document.getElementById('scene'), t0 = Date.now();
+      while (Date.now() - t0 < secs * 1000) {
+        if (api.state !== 'play') { w.Jeton.start(); res.plays++; }
+        var k = KEYS[Math.floor(Math.random() * KEYS.length)];
+        w.dispatchEvent(new w.KeyboardEvent('keydown', { key: k, bubbles: true }));
+        var x = Math.random() * 480, y = Math.random() * 360, o = { clientX: x, clientY: y, pointerId: 1, pointerType: 'mouse', bubbles: true };
+        c.dispatchEvent(new w.PointerEvent('pointermove', o));
+        if (Math.random() < 0.5) { c.dispatchEvent(new w.PointerEvent('pointerdown', o)); await wait(40); c.dispatchEvent(new w.PointerEvent('pointerup', o)); }
+        await wait(90);
+        w.dispatchEvent(new w.KeyboardEvent('keyup', { key: k, bubbles: true }));
+        res.maxScore = Math.max(res.maxScore, api.score);
+      }
+      w.Jeton.pause(); await wait(100); w.Jeton.start(); await wait(200);
+      res.state = api.state;
+    }
+    res.errors = (w.__jetonErrors || ['altyapi yuklenmedi']).slice(0, 3);
+    f.remove(); results.push(res);
+  }
+  var q = list.slice(), workers = [];
+  for (var i = 0; i < 4; i++) workers.push((async function () { while (q.length) await run(q.shift()); })());
+  await Promise.all(workers);
+  results.sort(function (a, b) { return a.slug < b.slug ? -1 : 1; });
+  var bad = results.filter(function (r) { return r.errors.length || !r.kit; });
+  out.textContent = 'BITTI ' + results.length + ' oyun, ' + bad.length + ' hatali\n' + results.map(function (r) {
+    return (r.errors.length || !r.kit ? 'HATA ' : 'tamam ') + r.slug + ' oyun=' + r.plays + ' skor=' + r.maxScore + (r.errors.length ? '\n   ' + r.errors.join('\n   ') : '');
+  }).join('\n');
+  window.__sonuc = results;
+})();
+</script>
+</body></html>

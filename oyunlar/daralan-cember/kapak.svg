@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 250" role="img" aria-label="Çember üzerinde dönen turuncu nokta, pembe dikenler ve bir altın">
+<rect width="400" height="250" fill="#0b0a1f"/>
+<circle cx="200" cy="125" r="90" fill="none" stroke="#1a1750" stroke-width="18"/>
+<circle cx="200" cy="125" r="90" fill="none" stroke="#4fd8ff" stroke-width="3"/>
+<circle cx="200" cy="125" r="52" fill="none" stroke="#2d2a6b" stroke-dasharray="4 8"/>
+<g fill="#ff3d7f"><path d="M200 13l13 22-13 22-13-22z"/><path d="M268 190l24-3-3 24-24 3z"/></g>
+<path d="M94 125l16-13 16 13-16 13z" fill="none" stroke="#ff3d7f" stroke-width="3" opacity=".7"/>
+<path d="M136 189l12-4-4 12-12 4z" fill="#ffe066"/>
+<path d="M264 62a90 90 0 0 1 22 38" fill="none" stroke="#ff6a3d" stroke-width="8" stroke-linecap="round" opacity=".55"/>
+<circle cx="287" cy="102" r="13" fill="#ffb238"/>
+</svg>

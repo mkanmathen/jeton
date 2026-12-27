@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mağara uçuşu · Jeton</title>
+<meta name="description" content="Basılı tutarak yüksel, bırakarak alçal. Gittikçe daralan mağarada kayalara değmeden uç. Ücretsiz tarayıcı oyunu.">
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../ortak/jeton.css">
+</head>
+<body>
+<script src="../../ortak/jeton.js"></script>
+<script>
+(function () {
+  'use strict';
+  var C = Jeton.colors, STEP = 24, R = 9;
+  // The cave is a list of samples every STEP px of world x; heights are 0..1 of the field so a resize keeps the shape.
+  var cave = [], base = 0, scroll = 0, cy = 0.5, vy = 0, speed = 0, thrust = false, waiting = true;
+  var trail = [], trailT = 0, pillars = [], nextPillar = 0, ph = [0, 0, 0, 0, 0];
+
+  function field(api) { return { y: 80, F: Math.max(120, api.height - 90), px: Math.max(60, api.width * 0.26) }; }
+  function gen(i, d) {               // one sample; d = difficulty 0..1 (narrower gap, wider swings)
+    var x = i * STEP, gap = 0.36 - 0.19 * d;
+    var amp = Math.min(0.5 - gap - 0.05, 0.05 + 0.25 * d) * Math.min(1, x / 1400);   // flat at the very start
+    var c = 0.5 + amp * (0.6 * Math.sin(x * 0.004 + ph[0]) + 0.28 * Math.sin(x * 0.0075 + ph[1]) + 0.12 * Math.sin(x * 0.012 + ph[2]));
+    return { t: c - gap + 0.012 * Math.sin(x * 0.031 + ph[3]), b: c + gap + 0.012 * Math.sin(x * 0.027 + ph[4]) };
+  }
+  function ensure(api, d) {          // keep samples from just left of the screen to just right of it
+    while ((base + cave.length) * STEP < scroll + api.width + STEP * 2 && cave.length < 400) cave.push(gen(base + cave.length, d));
+    while (cave.length > 2 && (base + 1) * STEP <= scroll) { cave.shift(); base++; }
+  }
+  function at(x) {                   // cave top and bottom at world x
+    if (cave.length < 2) return { t: 0.14, b: 0.86 };
+    var f = x / STEP - base, i = Math.max(0, Math.min(cave.length - 2, Math.floor(f)));
+    f = Math.max(0, Math.min(1, f - i));
+    return { t: cave[i].t + (cave[i + 1].t - cave[i].t) * f, b: cave[i].b + (cave[i + 1].b - cave[i].b) * f };
+  }
+  function pillarSpan(p) {           // a pillar grows from the ceiling or the floor into the gap
+    var s = at(p.x + p.w / 2), len = (s.b - s.t) * p.len;
+    return p.top ? { a: s.t - 0.08, b: s.t + len } : { a: s.b - len, b: s.b + 0.08 };
+  }
+
+  Jeton.game({
+    id: 'magara-ucusu',
+    title: 'Mağara uçuşu',
+    description: 'Basılı tut yüksel, bırak alçal. Mağara gittikçe daralır, içinde sütunlar belirir. Kayaya değme.',
+    controls: ['<b>Fare, parmak ya da Boşluk</b> basılıyken yükselirsin', '<b>Bırakınca</b> alçalırsın'],
+    music: { preset: 3, bpm: 110 },
+
+    reset: function (api) {
+      for (var i = 0; i < 5; i++) ph[i] = api.rnd(0, 6.283);
+      cave = []; base = 0; scroll = 0; cy = 0.5; vy = 0; speed = 0; thrust = false; waiting = true;
+      trail = []; trailT = 0; pillars = []; nextPillar = 0;
+      ensure(api, 0);
+    },
+    idle: function (dt, api) {       // drift slowly through the opening stretch
+      scroll += 50 * dt; ensure(api, 0);
+      var s = at(scroll + field(api).px); cy = (s.t + s.b) / 2;
+    },
+
+    update: function (dt, api) {
+      var L = field(api), d = Math.min(1, api.time / 90), k = api.keys, i, p;
+      api.intensity = d;
+      speed = (230 + 150 * d + Math.max(0, api.time - 90) * 1.5) * api.clamp(api.width / 800, 0.65, 1);
+      scroll += speed * dt; ensure(api, d);
+
+      thrust = !!(api.pointer.down || k.space || k.ArrowUp || k.w);
+      if (waiting && (thrust || api.time > 1.5)) waiting = false;     // the craft hovers until the first press
+      if (!waiting) vy = api.clamp(vy + (thrust ? -1500 : 1100) * dt, -420, 420);
+      cy += vy * dt / L.F;
+      var wx = scroll + L.px, rn = R / L.F;
+      trailT -= dt;
+      if (trailT <= 0) { trailT = 0.03; trail.push({ x: wx, y: cy }); if (trail.length > 14) trail.shift(); }
+
+      // pillars start after the first stretch and come closer together later
+      if (api.time < 14) nextPillar = wx + api.width + 300;
+      else if (scroll + api.width + 60 > nextPillar) {
+        pillars.push({ x: nextPillar, w: 30, top: Math.random() < 0.5, len: api.rnd(0.3, 0.36 + 0.1 * d), passed: false });
+        nextPillar += api.rnd(520 - 200 * d, 760 - 300 * d);
+      }
+      var s = at(wx);
+      if (cy - rn * 0.8 < s.t || cy + rn * 0.8 > s.b) { api.setScore(scroll / 12); api.gameOver({ title: 'Çarptın!', text: 'Kayaya sürtündün.' }); return; }
+      for (i = pillars.length - 1; i >= 0; i--) {
+        p = pillars[i];
+        if (p.x + p.w < scroll - 20) { pillars.splice(i, 1); continue; }
+        if (wx + R - 2 > p.x && wx - R + 2 < p.x + p.w) {
+          var sp = pillarSpan(p);
+          if (cy + rn * 0.8 > sp.a && cy - rn * 0.8 < sp.b) { api.setScore(scroll / 12); api.gameOver({ title: 'Çarptın!', text: 'Sütuna tosladın.' }); return; }
+        } else if (!p.passed && wx > p.x + p.w) { p.passed = true; api.sfx.pass(); }
+      }
+      api.setScore(scroll / 12);
+    },
+
+    draw: function (api) {
+      var g = api.ctx, w = api.width, h = api.height, L = field(api), i, x, n = cave.length;
+      function Y(v) { return L.y + v * L.F; }
+      g.fillStyle = C.void; g.fillRect(0, 0, w, h);
+      g.strokeStyle = C.line; g.lineWidth = 1; g.beginPath();
+      for (x = -((scroll * 0.3) % 80); x < w; x += 80) { g.moveTo(x, 0); g.lineTo(x, h); }
+      g.stroke();
+
+      if (n >= 2) {
+        var x0 = base * STEP - scroll, xe = x0 + (n - 1) * STEP;
+        g.fillStyle = C.wall;
+        g.beginPath(); g.moveTo(x0, -10);
+        for (i = 0; i < n; i++) g.lineTo(x0 + i * STEP, Y(cave[i].t));
+        g.lineTo(xe, -10); g.closePath(); g.fill();
+        g.beginPath(); g.moveTo(x0, h + 10);
+        for (i = 0; i < n; i++) g.lineTo(x0 + i * STEP, Y(cave[i].b));
+        g.lineTo(xe, h + 10); g.closePath(); g.fill();
+        g.strokeStyle = C.neon; g.lineWidth = 2; g.shadowColor = C.neon; g.shadowBlur = 8;
+        g.beginPath();
+        for (i = 0; i < n; i++) { if (i) g.lineTo(x0 + i * STEP, Y(cave[i].t)); else g.moveTo(x0, Y(cave[0].t)); }
+        for (i = 0; i < n; i++) { if (i) g.lineTo(x0 + i * STEP, Y(cave[i].b)); else g.moveTo(x0, Y(cave[0].b)); }
+        g.stroke(); g.shadowBlur = 0;
+      }
+      for (i = 0; i < pillars.length; i++) {
+        var p = pillars[i], sp = pillarSpan(p), px = p.x - scroll;
+        g.fillStyle = C.wall; g.fillRect(px, Y(sp.a), p.w, (sp.b - sp.a) * L.F);
+        g.strokeStyle = C.danger; g.lineWidth = 2; g.strokeRect(px, Y(sp.a), p.w, (sp.b - sp.a) * L.F);
+        g.fillStyle = C.danger; g.fillRect(px, p.top ? Y(sp.b) - 6 : Y(sp.a), p.w, 6);
+      }
+
+      g.fillStyle = C.orange;
+      for (i = 0; i < trail.length; i++) {
+        g.globalAlpha = 0.5 * (i + 1) / trail.length;
+        g.beginPath(); g.arc(trail[i].x - scroll, Y(trail[i].y), 2 + 4 * (i + 1) / trail.length, 0, 6.283); g.fill();
+      }
+      g.globalAlpha = 1;
+      g.save();
+      g.translate(L.px, Y(cy)); g.rotate(api.clamp(vy / 900, -0.5, 0.5));
+      if (thrust && api.state === 'play') { g.fillStyle = C.orange; g.beginPath(); g.moveTo(-9, -4); g.lineTo(-19, 0); g.lineTo(-9, 4); g.closePath(); g.fill(); }
+      g.fillStyle = api.state === 'over' ? C.danger : C.coin; g.shadowColor = g.fillStyle; g.shadowBlur = 12;
+      g.beginPath(); g.moveTo(13, 0); g.lineTo(-9, -8); g.lineTo(-5, 0); g.lineTo(-9, 8); g.closePath(); g.fill();
+      g.restore();
+    }
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 250" role="img" aria-label="Neon ızgaralı bir zemine düşen pembe meteorlar ve turuncu bir top">
+<rect width="400" height="250" fill="#0b0a1f"/>
+<path d="M90 110h220l70 130H20z" fill="#1a1750"/>
+<g stroke="#4fd8ff" stroke-width="1.5" fill="none" opacity=".8"><path d="M90 110h220l70 130H20zM145 110l-55 130M200 110v130M255 110l55 130M72 143h256M50 185h300"/></g>
+<ellipse cx="150" cy="200" rx="30" ry="9" fill="#ff3d7f" opacity=".5"/><ellipse cx="290" cy="160" rx="16" ry="5" fill="#ff3d7f" opacity=".5"/>
+<path d="M150 70l24 14 6 26-20 20-28-4-12-26 10-22z" fill="#ff3d7f"/><path d="M290 20l14 8 3 15-11 11-16-2-7-15 6-13z" fill="#ff3d7f"/>
+<path d="M240 190l9 12-9 12-9-12z" fill="#ffe066"/>
+<circle cx="215" cy="150" r="14" fill="#ffb238"/>
+</svg>

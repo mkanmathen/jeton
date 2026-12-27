@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mayın taraması · Jeton</title>
+<meta name="description" content="Sayılara bakarak mayınların yerini bul, güvenli kareleri aç. Tarayıcıda oynanan ücretsiz mantık oyunu.">
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../ortak/jeton.css">
+</head>
+<body>
+<script src="../../ortak/jeton.js"></script>
+<script>
+(function () {
+  'use strict';
+  var C = Jeton.colors;
+  var LEVELS = [[6, 6, 5], [7, 7, 8], [7, 9, 11], [7, 11, 15], [7, 12, 18]];   // short side, long side, mines
+  var NUM = [null, C.neon, C.green, C.gold, C.coin, C.orange, C.danger, C.violet, C.ink];
+  var cols = 6, rows = 6, mines = 5, cells = [], placed, openCount, flags, level, timeLeft, lastSec, doneT, cx, cy, kb, press, boom;
+
+  function newBoard(api) {
+    var L = LEVELS[Math.min(level, LEVELS.length - 1)], land = api.width > api.height;
+    cols = land ? L[1] : L[0]; rows = land ? L[0] : L[1];
+    mines = Math.min(L[2] + Math.max(0, level - LEVELS.length + 1) * 2, Math.floor(cols * rows * 0.28));
+    cells = [];
+    for (var i = 0; i < cols * rows; i++) cells.push({ mine: false, open: false, flag: false, n: 0 });
+    placed = false; openCount = 0; flags = 0; boom = -1; press = null;
+    cx = Math.min(cx, cols - 1); cy = Math.min(cy, rows - 1);
+    api.setStat('mayin', mines);
+  }
+  function around(i, fn) {
+    var c = i % cols, r = Math.floor(i / cols);
+    for (var dy = -1; dy <= 1; dy++) for (var dx = -1; dx <= 1; dx++) {
+      var x = c + dx, y = r + dy;
+      if ((dx || dy) && x >= 0 && y >= 0 && x < cols && y < rows) fn(y * cols + x);
+    }
+  }
+  // mines are laid on the first reveal, away from that cell and its neighbours
+  function place(safe) {
+    var banned = {}, pool = [], i, m = 0;
+    banned[safe] = 1; around(safe, function (j) { banned[j] = 1; });
+    for (i = 0; i < cells.length; i++) if (!banned[i]) pool.push(i);
+    while (m < mines && pool.length) {
+      i = pool.splice(Math.floor(Math.random() * pool.length), 1)[0];
+      cells[i].mine = true; m++;
+      around(i, function (j) { cells[j].n++; });
+    }
+    mines = m; placed = true;
+  }
+  function reveal(i, api) {
+    if (api.state !== 'play' || doneT > 0) return;
+    var c = cells[i]; if (!c || c.open || c.flag) return;
+    if (!placed) place(i);
+    if (c.mine) { boom = i; api.gameOver({ title: 'Mayına bastın', text: level + ' tahta temizledin.' }); return; }
+    var stack = [i], before = openCount;
+    while (stack.length) {                                  // flood fill through empty cells
+      var j = stack.pop(), d = cells[j];
+      if (d.open || d.flag || d.mine) continue;
+      d.open = true; openCount++;
+      if (d.n === 0) around(j, function (k) { if (!cells[k].open) stack.push(k); });
+    }
+    api.addScore(openCount - before);
+    if (openCount === cols * rows - mines) {
+      api.addScore(cols * rows * 2 + mines * 5);
+      timeLeft = Math.min(240, timeLeft + 30 + level * 10);
+      doneT = 1; api.sfx.win();
+    }
+  }
+  function act(i, api) {
+    if (i < 0 || doneT > 0) return;
+    var c = cells[i];
+    if (!c.open) { if (c.flag) api.sfx.tick(); else { api.sfx.bounce(); reveal(i, api); } return; }
+    if (!c.n) return;
+    var f = 0; around(i, function (j) { if (cells[j].flag) f++; });   // a satisfied number opens the rest around it
+    if (f === c.n) { api.sfx.bounce(); around(i, function (j) { reveal(j, api); }); }
+  }
+  function toggleFlag(i, api) {
+    if (i < 0 || doneT > 0) return;
+    var c = cells[i]; if (c.open) return;
+    c.flag = !c.flag; flags += c.flag ? 1 : -1;
+    api.setStat('mayin', mines - flags); api.sfx.tick();
+  }
+  function layout(api) {
+    var cell = Math.max(8, Math.floor(Math.min((api.width - 16) / cols, (api.height - 106) / rows, 64)));
+    return { cell: cell, x0: (api.width - cols * cell) / 2, y0: 90 + (api.height - 106 - rows * cell) / 2 + 4 };
+  }
+  function cellAt(api) {
+    var L = layout(api), c = Math.floor((api.pointer.x - L.x0) / L.cell), r = Math.floor((api.pointer.y - L.y0) / L.cell);
+    return (c < 0 || r < 0 || c >= cols || r >= rows) ? -1 : r * cols + c;
+  }
+
+  Jeton.game({
+    id: 'mayin-taramasi',
+    title: 'Mayın taraması',
+    description: 'Sayı, çevresindeki mayınları gösterir. Mayına basmadan bütün güvenli kareleri aç; her tahta bir öncekinden büyük.',
+    controls: ['<b>Tıkla ya da dokun</b> kareyi açar', '<b>Uzun bas ya da sağ tıkla</b> bayrak diker', '<b>Ok tuşları</b> imleç, <b>Boşluk</b> açar, <b>F</b> bayrak diker'],
+    stats: [{ id: 'sure', label: 'Süre' }, { id: 'mayin', label: 'Mayın' }],
+    music: { preset: 4, bpm: 100 },
+
+    reset: function (api) {
+      level = 0; timeLeft = 90; lastSec = -1; doneT = 0; cx = 0; cy = 0; kb = false;
+      newBoard(api);
+      api.setStat('sure', 90);
+    },
+    onPointerDown: function (api, e) {
+      kb = false;
+      var i = cellAt(api); press = null;
+      if (i < 0) return;
+      if (e && (e.button === 2 || e.ctrlKey)) { toggleFlag(i, api); return; }
+      press = { i: i, t: 0 };
+    },
+    onPointerMove: function (api) { if (press && cellAt(api) !== press.i) press = null; },
+    onPointerUp: function (api) { if (press) { var i = press.i; press = null; act(i, api); } },
+    onKey: function (key, api) {
+      if (key === 'ArrowLeft') cx--; else if (key === 'ArrowRight') cx++; else if (key === 'ArrowUp') cy--; else if (key === 'ArrowDown') cy++;
+      else if (key === 'space' || key === 'Enter') act(cy * cols + cx, api);
+      else if (key === 'f') toggleFlag(cy * cols + cx, api);
+      else return;
+      kb = true; cx = api.clamp(cx, 0, cols - 1); cy = api.clamp(cy, 0, rows - 1);
+    },
+
+    update: function (dt, api) {
+      api.intensity = Math.min(1, level / 5);
+      if (doneT > 0) {
+        doneT -= dt;
+        if (doneT <= 0) { level++; newBoard(api); }
+        return;
+      }
+      if (press) { press.t += dt; if (press.t >= 0.45) { var i = press.i; press = null; toggleFlag(i, api); } }   // long press
+      timeLeft -= dt;
+      var s = Math.max(0, Math.ceil(timeLeft));
+      if (s !== lastSec) { lastSec = s; api.setStat('sure', s); if (s <= 5 && s > 0) api.sfx.tick(); }
+      if (timeLeft <= 0) api.gameOver({ title: 'Süre doldu', text: level + ' tahta temizledin.' });
+    },
+
+    draw: function (api) {
+      var g = api.ctx, L = layout(api), cell = L.cell, i;
+      g.fillStyle = C.void; g.fillRect(0, 0, api.width, api.height);
+      g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.font = '700 ' + Math.round(cell * 0.5) + 'px Barlow, sans-serif';
+      for (i = 0; i < cells.length; i++) {
+        var c = cells[i], x = L.x0 + (i % cols) * cell, y = L.y0 + Math.floor(i / cols) * cell, mx = x + cell / 2, my = y + cell / 2;
+        var showMine = c.mine && boom >= 0;
+        g.fillStyle = i === boom ? C.danger : c.open || showMine ? C.void : C.wall;
+        g.fillRect(x + 1, y + 1, cell - 2, cell - 2);
+        g.lineWidth = 1; g.strokeStyle = doneT > 0 ? C.green : C.line; g.strokeRect(x + 1, y + 1, cell - 2, cell - 2);
+        if (showMine) {
+          g.fillStyle = i === boom ? C.void : C.danger;
+          g.beginPath(); g.arc(mx, my, cell * 0.22, 0, 6.2832); g.fill();
+        } else if (c.open) {
+          if (c.n) { g.fillStyle = NUM[c.n]; g.fillText(String(c.n), mx, my + 1); }
+        } else if (c.flag) {
+          g.strokeStyle = C.ink; g.lineWidth = 2;
+          g.beginPath(); g.moveTo(mx - cell * 0.12, my - cell * 0.26); g.lineTo(mx - cell * 0.12, my + cell * 0.28); g.stroke();
+          g.fillStyle = C.danger;
+          g.beginPath(); g.moveTo(mx - cell * 0.12, my - cell * 0.28); g.lineTo(mx + cell * 0.24, my - cell * 0.1); g.lineTo(mx - cell * 0.12, my + cell * 0.06); g.closePath(); g.fill();
+        }
+      }
+      if (press) {
+        g.strokeStyle = C.neon; g.lineWidth = 3;
+        g.strokeRect(L.x0 + (press.i % cols) * cell + 2, L.y0 + Math.floor(press.i / cols) * cell + 2, cell - 4, cell - 4);
+      }
+      if (kb) { g.strokeStyle = C.gold; g.lineWidth = 3; g.strokeRect(L.x0 + cx * cell + 2, L.y0 + cy * cell + 2, cell - 4, cell - 4); }
+    }
+  });
+})();
+</script>
+</body>
+</html>

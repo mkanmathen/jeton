@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 250" role="img" aria-label="Pembe asteroitlerin arasından uçan turuncu gemi ve altın kristal">
+<rect width="400" height="250" fill="#0b0a1f"/>
+<g fill="#a9a4d6"><circle cx="50" cy="30" r="1.5"/><circle cx="340" cy="50" r="1.5"/><circle cx="110" cy="210" r="1.5"/><circle cx="300" cy="225" r="1.5"/><circle cx="200" cy="20" r="1"/></g>
+<g fill="#ff3d7f"><path d="M70 60l30-12 26 14 4 30-24 18-32-8-12-24z"/><path d="M290 110l36-10 26 22-6 34-34 12-26-22z"/><path d="M205 50l14-6 12 8v14l-14 6-12-8z"/><path d="M120 150l12-4 10 8-2 12-12 4-10-8z"/><path d="M330 30l10-3 8 6-2 10-10 3-8-6z"/></g>
+<path d="M255 70l8 11-8 11-8-11z" fill="#ffe066"/>
+<path d="M160 205h80l-40 12z" fill="#4fd8ff"/>
+<path d="M200 168l16 44h-32z" fill="#ffb238"/>
+</svg>

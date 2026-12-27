@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Yerçekimi koşusu · Jeton</title>
+<meta name="description" content="Tek tuşla yerçekimini ters çevir, zeminle tavan arasında koş, dikenlerden ve boşluklardan kaç. Ücretsiz tarayıcı oyunu.">
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../ortak/jeton.css">
+</head>
+<body>
+<script src="../../ortak/jeton.js"></script>
+<script>
+(function () {
+  'use strict';
+  var C = Jeton.colors, S = 26;
+  // off: runner centre measured down from the ceiling line; gdir: +1 falls to the floor, -1 to the ceiling
+  var off = 0, vy = 0, gdir = 1, grounded = true, fallen = false, flipBuf = 0, spin = 0;
+  var obs = [], spawnIn = 0, dist = 0, speed = 0, lastSide = 1;
+
+  function lay(api) {
+    var H = api.clamp((api.height - 130) * 0.6, 170, 280), mid = 90 + (api.height - 90) / 2;
+    // gravity is scaled so crossing the corridor always takes about 0.36 s
+    return { top: mid - H / 2, bot: mid + H / 2, H: H, px: Math.max(64, api.width * 0.22), G: 2 * (H - S) / (0.36 * 0.36) };
+  }
+  function overGap(side, px) {
+    for (var i = 0; i < obs.length; i++) { var o = obs[i]; if (o.kind === 'gap' && o.side === side && px > o.x && px < o.x + o.w) return true; }
+    return false;
+  }
+  function spawn(api, L) {
+    var t = api.time, r = Math.random(), kind = 'spike', n = api.intensity;
+    if (t > 22 && r < 0.22) kind = 'gap'; else if (t > 8 && r < 0.55) kind = 'block';
+    var side = Math.random() < 0.65 ? -lastSide : lastSide; lastSide = side;
+    var o = { x: api.width + 40, side: side, kind: kind, w: 26, h: 26 };
+    if (kind === 'spike') o.w = 26 * (1 + Math.floor(api.rnd(0, 1 + 2 * n)));
+    else if (kind === 'block') { o.w = api.rnd(30, 56); o.h = api.rnd(40, Math.min(80, L.H * 0.32)); }
+    else { o.w = Math.max(90, speed * api.rnd(0.3, 0.42)); o.h = 0; }
+    obs.push(o);
+    // the pause after an obstacle always leaves time to cross the corridor
+    spawnIn = o.w + speed * api.rnd(1.25 - 0.55 * n, 1.6 - 0.7 * n);
+  }
+  function flip() { flipBuf = 0.12; }
+
+  Jeton.game({
+    id: 'yercekimi-kosusu',
+    title: 'Yerçekimi koşusu',
+    description: 'Yerçekimini ters çevir, zeminle tavan arasında koş. Dikenlere, bloklara ve boşluklara dikkat et.',
+    controls: ['<b>Tıkla, dokun ya da Boşluk</b> yerçekimini çevirir', '<b>Yalnızca yere basarken</b> çevirebilirsin'],
+    music: { preset: 2, bpm: 118 },
+
+    reset: function (api) {
+      var L = lay(api);
+      off = L.H - S / 2; vy = 0; gdir = 1; grounded = true; fallen = false; flipBuf = 0; spin = 0;
+      obs = []; spawnIn = 420; dist = 0; speed = 0; lastSide = -1;
+    },
+    onKey: function (k) { if (k === 'space' || k === 'ArrowUp' || k === 'w') flip(); },
+    onPointerDown: function () { flip(); },
+
+    update: function (dt, api) {
+      var L = lay(api), i, o;
+      api.intensity = Math.min(1, api.time / 80);
+      speed = (300 + 330 * api.intensity + Math.max(0, api.time - 80) * 2) * api.clamp(api.width / 760, 0.6, 1);
+      dist += speed * dt;
+      spawnIn -= speed * dt;
+      if (spawnIn <= 0) spawn(api, L);
+      for (i = obs.length - 1; i >= 0; i--) { obs[i].x -= speed * dt; if (obs[i].x + obs[i].w < -40) obs.splice(i, 1); }
+
+      flipBuf -= dt;
+      if (flipBuf > 0 && grounded && !fallen) { gdir = -gdir; grounded = false; flipBuf = 0; api.sfx.jump(); }
+      vy += gdir * L.G * dt; off += vy * dt;
+      var rest = gdir > 0 ? L.H - S / 2 : S / 2, past = (off - rest) * gdir;   // past > 0: beyond the surface
+      if (!fallen && past >= 0) {
+        if (overGap(gdir, L.px)) { grounded = false; if (past > 10) fallen = true; }
+        else { off = rest; vy = 0; if (!grounded) { grounded = true; api.sfx.bounce(); } }
+      }
+      spin = grounded ? 0 : spin + gdir * 9 * dt;
+      if (fallen) {
+        api.setScore(dist / 25);
+        if (past > 110) api.gameOver({ title: 'Düştün!', text: 'Boşluğa yuvarlandın.' });
+        return;
+      }
+
+      var x0 = L.px - S / 2 + 3, x1 = L.px + S / 2 - 3, y0 = off - S / 2 + 3, y1 = off + S / 2 - 3;
+      for (i = 0; i < obs.length; i++) {
+        o = obs[i]; if (o.kind === 'gap') continue;
+        var inset = o.kind === 'spike' ? 6 : 0, hh = o.h - inset;
+        if (x1 < o.x + inset || x0 > o.x + o.w - inset) continue;
+        if (o.side > 0 ? y1 > L.H - hh : y0 < hh) {
+          api.gameOver({ title: 'Çarptın!', text: o.kind === 'spike' ? 'Dikenlere takıldın.' : 'Bloğa tosladın.' }); return;
+        }
+      }
+      api.setScore(dist / 25);
+    },
+
+    draw: function (api) {
+      var g = api.ctx, w = api.width, h = api.height, L = lay(api), i, o, x;
+      g.fillStyle = C.void; g.fillRect(0, 0, w, h);
+      g.strokeStyle = C.line; g.lineWidth = 1; g.beginPath();
+      for (x = -((dist * 0.5) % 60); x < w; x += 60) { g.moveTo(x, L.top); g.lineTo(x, L.bot); }
+      g.stroke();
+      g.fillStyle = C.wall; g.fillRect(0, 0, w, L.top); g.fillRect(0, L.bot, w, h - L.bot);
+      g.strokeStyle = C.neon; g.lineWidth = 2; g.shadowColor = C.neon; g.shadowBlur = 8;
+      g.beginPath(); g.moveTo(0, L.top); g.lineTo(w, L.top); g.moveTo(0, L.bot); g.lineTo(w, L.bot); g.stroke();
+      g.shadowBlur = 0;
+
+      for (i = 0; i < obs.length; i++) {
+        o = obs[i];
+        if (o.kind === 'gap') {             // a hole cut out of the floor or the ceiling
+          g.fillStyle = C.void;
+          if (o.side > 0) g.fillRect(o.x, L.bot - 4, o.w, h - L.bot + 4); else g.fillRect(o.x, 0, o.w, L.top + 4);
+          g.fillStyle = C.danger;
+          var ey = o.side > 0 ? L.bot - 2 : L.top - 2;
+          g.fillRect(o.x - 3, ey, 3, 4); g.fillRect(o.x + o.w, ey, 3, 4);
+          continue;
+        }
+        var base = o.side > 0 ? L.bot : L.top, tip = base - o.side * o.h;
+        g.fillStyle = C.danger;
+        if (o.kind === 'block') g.fillRect(o.x, Math.min(base, tip), o.w, o.h);
+        else {
+          g.beginPath();
+          for (x = o.x; x < o.x + o.w - 1; x += 26) { g.moveTo(x, base); g.lineTo(x + 13, tip); g.lineTo(x + 26, base); }
+          g.fill();
+        }
+      }
+
+      g.save();
+      g.translate(L.px, L.top + off); g.rotate(spin);
+      g.fillStyle = api.state === 'over' ? C.danger : C.coin; g.shadowColor = g.fillStyle; g.shadowBlur = 12;
+      g.fillRect(-S / 2, -S / 2, S, S);
+      g.shadowBlur = 0; g.fillStyle = C.void;
+      g.fillRect(3, -gdir * 7 - 3, 6, 6);     // the eye sits on the side away from the pull
+      g.restore();
+    }
+  });
+})();
+</script>
+</body>
+</html>

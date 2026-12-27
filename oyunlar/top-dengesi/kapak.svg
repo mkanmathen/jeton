@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 250" role="img" aria-label="Boşlukta eğik duran kare platformun üstünde turuncu bir top, altın elmaslar ve pembe tamponlar">
+<rect width="400" height="250" fill="#0b0a1f"/>
+<g fill="#a9a4d6"><circle cx="40" cy="40" r="1.5"/><circle cx="350" cy="30" r="1.5"/><circle cx="310" cy="220" r="1.5"/><circle cx="70" cy="210" r="1.5"/><circle cx="200" cy="22" r="1.5"/></g>
+<path d="M70 150l150-70 130 50-160 90z" fill="#1a1750" stroke="#4fd8ff" stroke-width="2"/>
+<path d="M70 150v14l120 70 160-90v-14l-160 90z" fill="#2d2a6b"/>
+<ellipse cx="270" cy="135" rx="15" ry="7" fill="#ff3d7f"/><path d="M255 123h30v12h-30z" fill="#ff3d7f"/><ellipse cx="270" cy="123" rx="15" ry="7" fill="#ff3d7f" stroke="#0b0a1f"/>
+<path d="M150 122l9 12-9 12-9-12z" fill="#ffe066"/><path d="M225 168l9 12-9 12-9-12z" fill="#ffe066"/>
+<circle cx="195" cy="128" r="17" fill="#ffb238"/><circle cx="189" cy="122" r="5" fill="#ffe066" opacity=".6"/>
+</svg>

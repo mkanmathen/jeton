@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Neon tuğla · Jeton</title>
+<meta name="description" content="Raketle topu sektir, neon tuğlaları kır. Her tahta daha sık, top daha hızlı. Tarayıcıda oynanan ücretsiz tuğla kırma oyunu.">
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../ortak/jeton.css">
+</head>
+<body>
+<script src="../../ortak/jeton.js"></script>
+<script>
+(function () {
+  'use strict';
+  var C = Jeton.colors, FW = 360, FH = 560, S = 1, OX = 0, OY = 0;   // logical field, scaled to fit the screen
+  var COLS = 8, BW = FW / COLS, BH = 17, TOP = 30, PY = 526, PH = 10, R = 6;
+  var ROWC = [C.neon, C.violet, C.green, C.coin, C.orange];
+  var px = FW / 2, bricks = [], balls = [], drops = [], lives = 3, level = 1, wideT = 0, serveT = 0, sndT = 0;
+
+  function fit(api) {
+    S = Math.max(0.1, Math.min((api.width - 16) / FW, (api.height - 108) / FH));
+    OX = (api.width - FW * S) / 2; OY = 96 + (api.height - 108 - FH * S) / 2;
+  }
+  function speed() { return Math.min(520, 250 + 28 * (level - 1)); }
+  function padW() { return wideT > 0 ? 112 : 72; }
+  function brick(r, c, hp) { return { x: c * BW + 1.5, y: TOP + r * (BH + 4), w: BW - 3, h: BH, hp: hp, col: ROWC[r % ROWC.length] }; }
+  function build() {                       // mirrored board; denser and tougher with each level
+    var rows = Math.min(9, 3 + level), fill = Math.min(1, 0.7 + 0.06 * level), hard = Math.min(0.5, 0.08 * level), r, c, hp;
+    bricks = [];
+    for (r = 0; r < rows; r++) for (c = 0; c < COLS / 2; c++) {
+      if (Math.random() > fill) continue;
+      hp = Math.random() < hard ? 2 : 1;
+      bricks.push(brick(r, c, hp)); bricks.push(brick(r, COLS - 1 - c, hp));
+    }
+    if (!bricks.length) bricks.push(brick(0, 3, 1));
+  }
+  function serve() { balls = [{ x: px, y: PY - R - 1, vx: 0, vy: 0, stuck: true }]; serveT = 0.9; }
+  function launch(b, api, a) { var sp = speed(); b.vx = sp * Math.sin(a); b.vy = -sp * Math.cos(a); b.stuck = false; api.sfx.shoot(); }
+
+  function hitBrick(b, api) {
+    for (var i = 0; i < bricks.length; i++) {
+      var q = bricks[i], cx = api.clamp(b.x, q.x, q.x + q.w), cy = api.clamp(b.y, q.y, q.y + q.h), dx = b.x - cx, dy = b.y - cy;
+      if (dx * dx + dy * dy > R * R) continue;
+      if (dx === 0 && dy === 0) b.vy = -b.vy;                              // centre inside: turn back
+      else if (Math.abs(dx) > Math.abs(dy)) { b.vx = (dx < 0 ? -1 : 1) * Math.abs(b.vx); b.x = cx + (dx < 0 ? -R : R); }
+      else { b.vy = (dy < 0 ? -1 : 1) * Math.abs(b.vy); b.y = cy + (dy < 0 ? -R : R); }
+      q.hp--;
+      if (q.hp <= 0) {
+        bricks.splice(i, 1); api.addScore(10); api.sfx.hit();
+        if (drops.length < 2 && Math.random() < 0.13) drops.push({ x: q.x + q.w / 2, y: q.y + q.h / 2, wide: Math.random() < 0.5 });
+      } else { api.addScore(5); api.sfx.tick(); }
+      return;
+    }
+  }
+  // moves one ball in small steps so it can never pass through a brick, wall or the paddle
+  function stepBall(b, dt, api, sp, pw) {
+    var v = Math.sqrt(b.vx * b.vx + b.vy * b.vy) || 1;
+    b.vx *= sp / v; b.vy *= sp / v;
+    if (Math.abs(b.vy) < sp * 0.25) { b.vy = (b.vy < 0 ? -1 : 1) * sp * 0.25; b.vx = (b.vx < 0 ? -1 : 1) * sp * 0.968; }   // no flat paths
+    var n = Math.max(1, Math.ceil(sp * dt / 4)), h = dt / n, wall = false;
+    for (var k = 0; k < n; k++) {
+      b.x += b.vx * h; b.y += b.vy * h;
+      if (b.x < R) { b.x = R; b.vx = Math.abs(b.vx); wall = true; }
+      if (b.x > FW - R) { b.x = FW - R; b.vx = -Math.abs(b.vx); wall = true; }
+      if (b.y < R) { b.y = R; b.vy = Math.abs(b.vy); wall = true; }
+      if (b.vy > 0 && b.y + R >= PY && b.y - R <= PY + PH && Math.abs(b.x - px) <= pw / 2 + R) {
+        var a = api.clamp((b.x - px) / (pw / 2), -1, 1) * 1.05;           // angle depends on where it lands
+        b.vx = sp * Math.sin(a); b.vy = -sp * Math.cos(a); b.y = PY - R; api.sfx.bounce();
+      }
+      if (b.y > FH + R) return false;
+      hitBrick(b, api);
+    }
+    if (wall && sndT <= 0) { api.sfx.tone('sine', 420, 300, 0.05, 0.18); sndT = 0.06; }
+    return true;
+  }
+
+  Jeton.game({
+    id: 'neon-tugla',
+    title: 'Neon tuğla',
+    description: 'Topu raketle sektir, bütün tuğlaları kır. Her yeni tahta daha sık, top daha hızlı.',
+    controls: ['<b>Fare ya da parmak</b> raketi taşır', '<b>Ok tuşları / A D</b> klavyeyle oynamak için', 'Düşen <b>altın</b> kutular raketi genişletir ya da top ekler'],
+    stats: [{ id: 'can', label: 'Can' }, { id: 'tahta', label: 'Tahta' }],
+    music: { preset: 0, bpm: 116 },
+
+    reset: function (api) {
+      fit(api);
+      px = FW / 2; lives = 3; level = 1; wideT = 0; sndT = 0; drops = [];
+      build(); serve();
+      api.setStat('can', lives); api.setStat('tahta', level);
+    },
+    onPointerMove: function (api) { px = (api.pointer.x - OX) / S; },
+    onPointerDown: function (api) { px = (api.pointer.x - OX) / S; },
+
+    update: function (dt, api) {
+      fit(api);
+      var sp = speed(), pw, i, b, d;
+      api.intensity = Math.min(1, (level - 1) / 6);
+      if (wideT > 0) wideT -= dt;
+      if (sndT > 0) sndT -= dt;
+      pw = padW();
+      px = api.clamp(px + api.axisX() * 470 * dt, pw / 2, FW - pw / 2);
+
+      if (serveT > 0) { serveT -= dt; if (serveT <= 0 && balls[0] && balls[0].stuck) launch(balls[0], api, api.rnd(-0.5, 0.5)); }
+      for (i = balls.length - 1; i >= 0; i--) {
+        b = balls[i];
+        if (b.stuck) { b.x = px; b.y = PY - R - 1; continue; }
+        if (!stepBall(b, dt, api, sp, pw)) balls.splice(i, 1);
+      }
+      for (i = drops.length - 1; i >= 0; i--) {
+        d = drops[i]; d.y += 130 * dt;
+        if (d.y + 8 >= PY && d.y - 8 <= PY + PH && Math.abs(d.x - px) < pw / 2 + 10) {
+          drops.splice(i, 1); api.sfx.pick();
+          if (d.wide) wideT = 12;
+          else if (balls.length < 4) { b = { x: px, y: PY - R - 1, vx: 0, vy: 0, stuck: false }; balls.push(b); launch(b, api, api.rnd(-0.7, 0.7)); }
+        } else if (d.y > FH + 20) drops.splice(i, 1);
+      }
+
+      if (!bricks.length) {                 // board cleared
+        level++; api.addScore(50); api.setStat('tahta', level); api.sfx.win();
+        drops = []; build(); serve(); return;
+      }
+      if (!balls.length) {
+        lives--; api.setStat('can', lives);
+        if (lives <= 0) { api.gameOver({ title: 'Top kaçtı!', text: level + '. tahtaya kadar geldin.' }); return; }
+        api.sfx.wrong(); drops = []; wideT = 0; serve();
+      }
+    },
+
+    draw: function (api) {
+      fit(api);
+      var g = api.ctx, i, q, d, pw = padW();
+      g.fillStyle = C.void; g.fillRect(0, 0, api.width, api.height);
+      g.save(); g.translate(OX, OY); g.scale(S, S);
+      g.strokeStyle = C.line; g.lineWidth = 2; g.strokeRect(0, 0, FW, FH);
+      for (i = 0; i < bricks.length; i++) {
+        q = bricks[i]; g.fillStyle = q.col; g.fillRect(q.x, q.y, q.w, q.h);
+        if (q.hp > 1) { g.strokeStyle = C.ink; g.lineWidth = 2; g.strokeRect(q.x + 3, q.y + 3, q.w - 6, q.h - 6); }   // needs two hits
+      }
+      for (i = 0; i < drops.length; i++) {
+        d = drops[i]; g.fillStyle = C.gold; g.fillRect(d.x - 11, d.y - 8, 22, 16); g.fillStyle = C.void;
+        if (d.wide) g.fillRect(d.x - 7, d.y - 2, 14, 4);
+        else { g.beginPath(); g.arc(d.x, d.y, 4, 0, 6.283); g.fill(); }
+      }
+      g.fillStyle = api.state === 'over' ? C.danger : C.coin;
+      g.shadowColor = C.coin; g.shadowBlur = wideT > 0 ? 14 : 6;
+      g.fillRect(px - pw / 2, PY, pw, PH);
+      g.shadowColor = C.neon; g.shadowBlur = 10; g.fillStyle = C.ink;
+      for (i = 0; i < balls.length; i++) { g.beginPath(); g.arc(balls[i].x, balls[i].y, R, 0, 6.283); g.fill(); }
+      g.shadowBlur = 0;
+      g.restore();
+    }
+  });
+})();
+</script>
+</body>
+</html>

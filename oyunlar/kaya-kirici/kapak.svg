@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 250" role="img" aria-label="Köşeli kayalar arasında ateş eden turuncu üçgen gemi">
+<rect width="400" height="250" fill="#0b0a1f"/>
+<g stroke="#2d2a6b"><path d="M0 62h400M0 125h400M0 188h400M100 0v250M200 0v250M300 0v250"/></g>
+<g fill="#1a1750" stroke="#ff3d7f" stroke-width="3" stroke-linejoin="round"><path d="M60 40l34-12 30 16 6 34-26 24-36-6-18-28z"/><path d="M300 150l30-8 22 18-4 30-28 12-24-16z"/><path d="M320 40l16-4 10 12-6 14-16 2-8-12z"/><path d="M90 180l14-6 12 10-4 14-16 2-8-10z"/></g>
+<g fill="#ffe066"><circle cx="246" cy="98" r="4"/><circle cx="276" cy="80" r="4"/></g>
+<path d="M226 110l-34 4 12 10-2 16z" fill="#ffb238"/><path d="M196 124l-14 10 16-2z" fill="#ff6a3d"/>
+</svg>

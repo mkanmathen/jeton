@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 250" role="img" aria-label="Gece otoyolunda pembe arabaların arasından geçen turuncu araba">
+<rect width="400" height="250" fill="#0b0a1f"/>
+<path d="M180 50h40l150 200H30z" fill="#1a1750"/>
+<path d="M180 50L30 250M220 50l150 200" stroke="#4fd8ff" stroke-width="2.5"/>
+<g stroke="#f3f0ff" stroke-width="3" stroke-dasharray="16 20" opacity=".8"><path d="M190 50L115 250M200 50v200M210 50l75 200"/></g>
+<g stroke="#8f6bff" stroke-width="4"><path d="M150 40h14M236 40h14M92 80h22M286 80h22M20 130h32M348 130h32"/></g>
+<path d="M176 92h18v14h-18z" fill="#ff3d7f"/><path d="M179 86h12v7h-12z" fill="#2d2a6b"/>
+<path d="M232 140h30v22h-30z" fill="#ff3d7f"/><path d="M237 130h20v11h-20z" fill="#2d2a6b"/><path d="M234 154h6v4h-6zM254 154h6v4h-6z" fill="#f3f0ff"/>
+<path d="M118 188h48v34h-48z" fill="#ffb238"/><path d="M126 172h32v17h-32z" fill="#ff6a3d"/><path d="M121 210h9v6h-9zM154 210h9v6h-9z" fill="#4fd8ff"/>
+</svg>

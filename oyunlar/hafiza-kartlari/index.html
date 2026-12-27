@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hafıza kartları · Jeton</title>
+<meta name="description" content="Kapalı kartları ikişer ikişer aç, aynı neon şekilleri eşleştir. Tarayıcıda oynanan ücretsiz hafıza oyunu.">
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../ortak/jeton.css">
+</head>
+<body>
+<script src="../../ortak/jeton.js"></script>
+<script>
+(function () {
+  'use strict';
+  var C = Jeton.colors;
+  var SIZES = [[3, 4], [4, 4], [4, 5], [5, 6]];              // short side × long side
+  var COLORS = [C.neon, C.coin, C.danger, C.green, C.violet, C.gold, C.orange];
+  var SHAPES = 8;
+  var cards = [], dim = SIZES[0], level, boards, first, second, waitT, doneT, pairsLeft, found, timeLeft, lastSec, cur, kb;
+
+  function shuffle(a) { for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+
+  function deal() {
+    dim = SIZES[Math.min(level, SIZES.length - 1)];
+    var n = dim[0] * dim[1], pool = [], list = [], i;
+    for (i = 0; i < SHAPES * COLORS.length; i++) pool.push(i);
+    shuffle(pool);
+    for (i = 0; i < n / 2; i++) list.push(pool[i], pool[i]);
+    shuffle(list);
+    cards = list.map(function (k) { return { k: k, shape: k % SHAPES, color: COLORS[Math.floor(k / SHAPES)], up: false, done: false, t: 0 }; });
+    first = second = -1; waitT = 0; pairsLeft = n / 2; cur = Math.min(cur, n - 1);
+  }
+
+  // long side follows the long side of the screen
+  function layout(api) {
+    var cols = api.width > api.height ? dim[1] : dim[0], rows = Math.ceil(cards.length / cols);
+    var aw = api.width - 24, ah = api.height - 110;
+    var cell = Math.max(8, Math.floor(Math.min(aw / cols, ah / rows, 130)));
+    return { cols: cols, rows: rows, cell: cell, x0: (api.width - cols * cell) / 2, y0: 90 + (ah - rows * cell) / 2 };
+  }
+  function cellAt(api) {
+    var L = layout(api), c = Math.floor((api.pointer.x - L.x0) / L.cell), r = Math.floor((api.pointer.y - L.y0) / L.cell);
+    if (c < 0 || r < 0 || c >= L.cols || r >= L.rows) return -1;
+    var i = r * L.cols + c; return i < cards.length ? i : -1;
+  }
+
+  function hideMismatch() {
+    if (first >= 0) cards[first].up = false;
+    if (second >= 0) cards[second].up = false;
+    first = second = -1; waitT = 0;
+  }
+  function flip(i, api) {
+    if (doneT > 0 || i < 0) return;
+    if (waitT > 0) hideMismatch();                           // no need to wait out the pause
+    var c = cards[i]; if (!c || c.up || c.done) return;
+    c.up = true; api.sfx.bounce();
+    if (first < 0) { first = i; return; }
+    second = i;
+    if (cards[first].k === c.k) {
+      cards[first].done = c.done = true; first = second = -1; pairsLeft--; found++;
+      api.addScore(10); api.sfx.pick();
+      timeLeft = Math.min(99, timeLeft + Math.max(1.5, 4 - 0.4 * boards));
+      if (pairsLeft === 0) { api.addScore(50 + 25 * boards); timeLeft = Math.min(99, timeLeft + 10); doneT = 0.9; api.sfx.win(); }
+    } else waitT = 0.8;
+  }
+
+  function poly(g, r, n, rot, inner) {
+    g.beginPath();
+    for (var i = 0; i < n; i++) {
+      var a = rot + i * 6.2832 / n, rad = inner && i % 2 ? r * inner : r;
+      if (i) g.lineTo(Math.cos(a) * rad, Math.sin(a) * rad); else g.moveTo(Math.cos(a) * rad, Math.sin(a) * rad);
+    }
+    g.closePath();
+  }
+  function shape(g, kind, r, color) {
+    g.fillStyle = color; g.strokeStyle = color; g.lineWidth = Math.max(3, r * 0.3);
+    if (kind === 0) { g.beginPath(); g.arc(0, 0, r, 0, 6.2832); g.fill(); }
+    else if (kind === 1) { g.fillRect(-r * 0.85, -r * 0.85, r * 1.7, r * 1.7); }
+    else if (kind === 2) { poly(g, r * 1.1, 3, -1.5708); g.fill(); }
+    else if (kind === 3) { poly(g, r * 1.1, 4, 0); g.fill(); }
+    else if (kind === 4) { poly(g, r * 1.15, 10, -1.5708, 0.45); g.fill(); }
+    else if (kind === 5) { g.fillRect(-r, -r * 0.3, r * 2, r * 0.6); g.fillRect(-r * 0.3, -r, r * 0.6, r * 2); }
+    else if (kind === 6) { g.beginPath(); g.arc(0, 0, r * 0.8, 0, 6.2832); g.stroke(); }
+    else { poly(g, r * 1.05, 6, 0); g.fill(); }
+  }
+  function rr(g, x, y, w, h, r) {
+    g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r);
+    g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath();
+  }
+
+  Jeton.game({
+    id: 'hafiza-kartlari',
+    title: 'Hafıza kartları',
+    description: 'Kartları ikişer ikişer aç, aynı şekilleri eşleştir. Tahta bitince daha büyüğü gelir; süre dolmadan devam et.',
+    controls: ['<b>Tıkla ya da dokun</b> kartı açar', '<b>Ok tuşları</b> imleci gezdirir, <b>Boşluk / Enter</b> kartı açar'],
+    stats: [{ id: 'sure', label: 'Süre' }, { id: 'cift', label: 'Çift' }],
+    music: { preset: 4, bpm: 100 },
+
+    reset: function (api) {
+      level = 0; boards = 0; found = 0; doneT = 0; timeLeft = 45; lastSec = -1; cur = 0; kb = false;
+      deal();
+      api.setStat('sure', 45); api.setStat('cift', 0);
+    },
+    onPointerDown: function (api) { kb = false; flip(cellAt(api), api); api.setStat('cift', found); },
+    onKey: function (key, api) {
+      var L = layout(api), c = cur % L.cols, r = Math.floor(cur / L.cols);
+      if (key === 'ArrowLeft') c--; else if (key === 'ArrowRight') c++; else if (key === 'ArrowUp') r--; else if (key === 'ArrowDown') r++;
+      else if (key === 'space' || key === 'Enter') { kb = true; flip(cur, api); api.setStat('cift', found); return; }
+      else return;
+      kb = true;
+      c = api.clamp(c, 0, L.cols - 1); r = api.clamp(r, 0, L.rows - 1);
+      cur = Math.min(cards.length - 1, r * L.cols + c);
+    },
+
+    update: function (dt, api) {
+      var i, c;
+      for (i = 0; i < cards.length; i++) { c = cards[i]; c.t = api.clamp(c.t + (c.up ? 1 : -1) * dt * (api.reduceMotion ? 40 : 7), 0, 1); }
+      api.intensity = Math.min(1, boards / 4);
+      if (doneT > 0) {                                      // cleared: short rest, then a bigger board
+        doneT -= dt;
+        if (doneT <= 0) { boards++; level++; deal(); }
+        return;
+      }
+      if (waitT > 0) { waitT -= dt; if (waitT <= 0) hideMismatch(); }
+      timeLeft -= dt;
+      var s = Math.max(0, Math.ceil(timeLeft));
+      if (s !== lastSec) { lastSec = s; api.setStat('sure', s); if (s <= 5 && s > 0) api.sfx.tick(); }
+      if (timeLeft <= 0) api.gameOver({ title: 'Süre doldu', text: found + ' çift buldun.' });
+    },
+
+    draw: function (api) {
+      var g = api.ctx, L = layout(api), i;
+      g.fillStyle = C.void; g.fillRect(0, 0, api.width, api.height);
+      for (i = 0; i < cards.length; i++) {
+        var cd = cards[i], x = L.x0 + (i % L.cols + 0.5) * L.cell, y = L.y0 + (Math.floor(i / L.cols) + 0.5) * L.cell;
+        var s = L.cell - Math.max(6, L.cell * 0.1), sx = Math.max(0.06, Math.abs(1 - 2 * cd.t)), face = cd.t > 0.5;
+        g.globalAlpha = cd.done ? 0.4 : 1;
+        rr(g, x - s * sx / 2, y - s / 2, s * sx, s, Math.min(10, s * sx / 2));
+        g.fillStyle = face ? C.void : C.wall; g.fill();
+        g.lineWidth = 2; g.strokeStyle = face ? cd.color : C.line; g.stroke();
+        g.save(); g.translate(x, y); g.scale(sx, 1);
+        if (face) { g.shadowColor = cd.color; g.shadowBlur = cd.done ? 0 : 10; shape(g, cd.shape, s * 0.27, cd.color); }
+        else { g.strokeStyle = C.line; g.lineWidth = 2; poly(g, s * 0.2, 4, 0); g.stroke(); }
+        g.restore();
+      }
+      g.globalAlpha = 1;
+      if (kb && cards.length) {
+        g.strokeStyle = C.gold; g.lineWidth = 3;
+        rr(g, L.x0 + (cur % L.cols) * L.cell + 1, L.y0 + Math.floor(cur / L.cols) * L.cell + 1, L.cell - 2, L.cell - 2, 10); g.stroke();
+      }
+    }
+  });
+})();
+</script>
+</body>
+</html>

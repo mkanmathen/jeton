@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 250" role="img" aria-label="Boşlukta asılı parçalı mor köprünün üstünde zıplayan turuncu top">
+<rect width="400" height="250" fill="#0b0a1f"/>
+<g fill="#a9a4d6"><circle cx="50" cy="40" r="1.5"/><circle cx="350" cy="70" r="1.5"/><circle cx="330" cy="200" r="1.5"/><circle cx="70" cy="150" r="1"/></g>
+<g fill="#8f6bff"><path d="M150 170h110l40 80H110z"/><path d="M185 95h60l18 48h-96z"/><path d="M205 50h36l8 28h-52z"/><path d="M196 20h24l4 16h-32z"/></g>
+<g fill="#4fd8ff"><path d="M150 170h110l2 5H148zM167 138h96l2 5h-100zM185 95h60l1 4h-62zM197 74h52l1 4h-54z"/></g>
+<ellipse cx="205" cy="200" rx="18" ry="5" fill="#0b0a1f" opacity=".5"/>
+<circle cx="205" cy="158" r="18" fill="#ffb238"/><path d="M193 150a14 14 0 0 1 14-8" stroke="#ffe066" stroke-width="3" fill="none"/>
+</svg>

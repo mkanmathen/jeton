@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Uzay nöbeti · Jeton</title>
+<meta name="description" content="Gemini sağa sola kaydır, dalga dalga süzülen düşmanları vur, atışlarından kaç. Tarayıcıda oynanan ücretsiz uzay oyunu.">
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../ortak/jeton.css">
+</head>
+<body>
+<script src="../../ortak/jeton.js"></script>
+<script>
+(function () {
+  'use strict';
+  var C = Jeton.colors;
+  var px, shots, foes, bombs, sparks, stars = [], lives, wave, fireT, safeT, restT;
+
+  // the playfield is a centred lane so wide screens are not harder than phones
+  function field(api) {
+    var fw = Math.min(api.width, 720);
+    return { l: (api.width - fw) / 2, r: (api.width + fw) / 2, w: fw, shipY: api.height - 56 };
+  }
+  function burst(x, y, color, n) {
+    for (var i = 0; i < n && sparks.length < 70; i++) {
+      var a = Math.random() * 6.283, v = 50 + Math.random() * 150;
+      sparks.push({ x: x, y: y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0.45, c: color });
+    }
+  }
+  function startWave(api) {
+    wave++; api.setStat('dalga', wave);
+    var f = field(api), n = Math.min(14, 4 + wave), kind = wave % 3;   // 1 sine, 2 zigzag, 0 dive
+    for (var i = 0; i < n; i++) {
+      var x = api.rnd(f.l + 50, f.r - 50), tough = wave >= 4 && Math.random() < 0.3;
+      foes.push({
+        type: wave > 5 ? Math.floor(Math.random() * 3) : kind, wait: i * 0.42, t: 0,
+        x: x, bx: x, y: -30, ph: Math.random() * 6.283, dir: Math.random() < 0.5 ? -1 : 1,
+        hp: tough ? 2 : 1, r: tough ? 17 : 13, hitT: 0,
+        shooter: wave >= 2 && Math.random() < Math.min(0.6, 0.15 * wave), shootT: api.rnd(1.5, 4),
+        diving: false, diveT: api.rnd(1.5, 4.5), dvx: 0
+      });
+    }
+  }
+  function hurt(api) {
+    if (safeT > 0) return false;
+    lives--; safeT = 1.6; api.setStat('can', lives); burst(px, api.height - 56, C.coin, 14);
+    if (lives <= 0) { api.gameOver({ title: 'Gemi düştü!', text: wave + '. dalgaya kadar dayandın.' }); return true; }
+    api.sfx.wrong(); api.flash();
+    return false;
+  }
+
+  Jeton.game({
+    id: 'uzay-nobeti',
+    title: 'Uzay nöbeti',
+    description: 'Gemin kendiliğinden ateş eder. Süzülen düşman dalgalarını vur, atışlarından ve dalışlarından kaç.',
+    controls: ['<b>Fare ya da parmak</b> gemiyi sağa sola taşır', '<b>Ok tuşları / A D</b> klavyeyle oynamak için'],
+    stats: [{ id: 'can', label: 'Can' }, { id: 'dalga', label: 'Dalga' }],
+    music: { preset: 2, bpm: 118 },
+
+    init: function () {
+      for (var i = 0; i < 40; i++) stars.push({ u: Math.random(), v: Math.random(), s: 0.3 + Math.random() * 0.7 });
+    },
+    reset: function (api) {
+      px = api.width / 2; shots = []; foes = []; bombs = []; sparks = [];
+      lives = 3; wave = 0; fireT = 0.4; safeT = 0; restT = 1;
+      api.setStat('can', lives); api.setStat('dalga', 1);
+    },
+    onPointerMove: function (api) { px = api.pointer.x; },
+    onPointerDown: function (api) { px = api.pointer.x; },
+
+    update: function (dt, api) {
+      var f = field(api), h = api.height, i, j;
+      var sp = Math.min(2, 1 + 0.07 * Math.max(0, wave - 1));   // wave speed factor
+      api.intensity = Math.min(1, Math.max(0, wave - 1) / 10);
+      px = api.clamp(px + api.axisX() * 460 * dt, f.l + 18, f.r - 18);
+      safeT = Math.max(0, safeT - dt);
+
+      if (!foes.length) { restT -= dt; if (restT <= 0) { restT = 1.4; startWave(api); } }
+
+      fireT -= dt;
+      if (fireT <= 0) { fireT = 0.28; shots.push({ x: px, y: f.shipY - 18 }); api.sfx.shoot(); }
+
+      for (i = foes.length - 1; i >= 0; i--) {
+        var e = foes[i];
+        if (e.wait > 0) { e.wait -= dt; continue; }
+        e.t += dt; e.hitT = Math.max(0, e.hitT - dt);
+        if (e.type === 1) {                       // sine drift
+          e.y += 46 * sp * dt; e.x = e.bx + Math.sin(e.t * 1.8 + e.ph) * Math.min(90, f.w * 0.2);
+        } else if (e.type === 2) {                // zigzag between the lane walls
+          e.y += 38 * sp * dt; e.x += e.dir * 150 * sp * dt;
+          if (e.x < f.l + 18) e.dir = 1; else if (e.x > f.r - 18) e.dir = -1;
+        } else if (!e.diving) {                   // hover, then dive at where the ship is now
+          if (e.y < Math.max(130, h * 0.3)) e.y += 60 * sp * dt;
+          e.x = e.bx + Math.sin(e.t * 1.2 + e.ph) * 30;
+          e.diveT -= dt;
+          if (e.diveT <= 0 && e.y > 100) {
+            e.diving = true;
+            e.dvx = api.clamp((px - e.x) / Math.max(0.3, (f.shipY - e.y) / (330 * sp)), -260, 260);
+          }
+        } else { e.y += 330 * sp * dt; e.x += e.dvx * dt; }
+        e.x = api.clamp(e.x, f.l + 14, f.r - 14);
+        if (e.y > h + 30) {                       // missed ones come round again from the top, now armed
+          e.y = -30; e.diving = false; e.shooter = true; e.diveT = api.rnd(1.5, 4); if (e.type === 0) e.bx = e.x;
+        }
+        if (e.shooter && !e.diving && e.y > 90 && e.y < h * 0.6) {
+          e.shootT -= dt;
+          if (e.shootT <= 0 && bombs.length < 40) { e.shootT = api.rnd(2, 4.5) / (1 + wave * 0.06); 
+            // shots lean towards where the ship is now, so standing still is never safe
+            var bv = Math.min(340, 190 + 12 * wave);
+            bombs.push({ x: e.x, y: e.y + e.r, v: bv, vx: api.clamp((px - e.x) * bv / Math.max(60, f.shipY - e.y), -110, 110) });
+          }
+        }
+        if (Math.abs(e.x - px) < e.r + 13 && Math.abs(e.y - f.shipY) < e.r + 12 && safeT <= 0) {
+          foes.splice(i, 1); burst(e.x, e.y, C.danger, 8);
+          if (hurt(api)) return;
+        }
+      }
+      for (i = shots.length - 1; i >= 0; i--) {
+        var s = shots[i]; s.y -= 640 * dt;
+        if (s.y < 60) { shots.splice(i, 1); continue; }
+        for (j = foes.length - 1; j >= 0; j--) {
+          var t = foes[j];
+          if (t.wait <= 0 && Math.abs(t.x - s.x) < t.r + 3 && Math.abs(t.y - s.y) < t.r + 6) {
+            shots.splice(i, 1); t.hp--; t.hitT = 0.1;
+            if (t.hp <= 0) {
+              foes.splice(j, 1); api.addScore(t.r > 14 ? 20 : 10); api.sfx.hit(); burst(t.x, t.y, C.danger, 9);
+              if (!foes.length) { api.addScore(50); api.sfx.pick(); }
+            } else api.sfx.tick();
+            break;
+          }
+        }
+      }
+      for (i = bombs.length - 1; i >= 0; i--) {
+        var b = bombs[i]; b.y += b.v * dt; b.x += b.vx * dt;
+        if (b.y > h + 20) { bombs.splice(i, 1); continue; }
+        if (Math.abs(b.x - px) < 14 && Math.abs(b.y - f.shipY) < 14 && safeT <= 0) { bombs.splice(i, 1); if (hurt(api)) return; }
+      }
+      for (i = sparks.length - 1; i >= 0; i--) {
+        var p = sparks[i]; p.t -= dt; p.x += p.vx * dt; p.y += p.vy * dt;
+        if (p.t <= 0) sparks.splice(i, 1);
+      }
+    },
+
+    draw: function (api) {
+      var g = api.ctx, w = api.width, h = api.height, f = field(api), i;
+      g.fillStyle = C.void; g.fillRect(0, 0, w, h);
+      g.fillStyle = C.line;
+      for (i = 0; i < stars.length; i++) {
+        var st = stars[i]; g.fillRect(f.l + st.u * f.w, (st.v * h + api.time * 30 * st.s) % h, 2, 2);
+      }
+      if (f.l > 0) {
+        g.strokeStyle = C.line; g.lineWidth = 2;
+        g.beginPath(); g.moveTo(f.l, 0); g.lineTo(f.l, h); g.moveTo(f.r, 0); g.lineTo(f.r, h); g.stroke();
+      }
+      for (i = 0; i < foes.length; i++) {
+        var e = foes[i]; if (e.wait > 0) continue;
+        g.fillStyle = e.hitT > 0 ? C.ink : (e.hp > 1 ? C.violet : C.danger);
+        g.beginPath();
+        if (e.type === 1) { g.moveTo(e.x, e.y - e.r); g.lineTo(e.x + e.r, e.y); g.lineTo(e.x, e.y + e.r); g.lineTo(e.x - e.r, e.y); }
+        else if (e.type === 2) { g.moveTo(e.x - e.r, e.y - e.r * 0.8); g.lineTo(e.x, e.y - e.r * 0.2); g.lineTo(e.x + e.r, e.y - e.r * 0.8); g.lineTo(e.x, e.y + e.r); }
+        else { g.moveTo(e.x - e.r, e.y - e.r * 0.6); g.lineTo(e.x + e.r, e.y - e.r * 0.6); g.lineTo(e.x + e.r * 0.5, e.y + e.r * 0.2); g.lineTo(e.x, e.y + e.r * 1.1); g.lineTo(e.x - e.r * 0.5, e.y + e.r * 0.2); }
+        g.closePath(); g.fill();
+        if (e.shooter) { g.fillStyle = C.ink; g.beginPath(); g.arc(e.x, e.y - 1, 3, 0, 6.283); g.fill(); }
+      }
+      g.fillStyle = C.danger;
+      for (i = 0; i < bombs.length; i++) g.fillRect(bombs[i].x - 2.5, bombs[i].y - 7, 5, 14);
+      g.fillStyle = C.gold;
+      for (i = 0; i < shots.length; i++) g.fillRect(shots[i].x - 2, shots[i].y - 8, 4, 14);
+      for (i = 0; i < sparks.length; i++) {
+        var p = sparks[i]; g.globalAlpha = Math.max(0, p.t / 0.45); g.fillStyle = p.c; g.fillRect(p.x - 2, p.y - 2, 4, 4);
+      }
+      g.globalAlpha = 1;
+
+      // ship (blinks while invulnerable)
+      if (!(safeT > 0 && Math.floor(safeT * 10) % 2)) {
+        var x = api.clamp(px, f.l + 18, f.r - 18), y = f.shipY;
+        g.shadowColor = C.coin; g.shadowBlur = 12;
+        g.fillStyle = api.state === 'over' ? C.danger : C.coin;
+        g.beginPath(); g.moveTo(x, y - 18); g.lineTo(x + 17, y + 14); g.lineTo(x, y + 7); g.lineTo(x - 17, y + 14); g.closePath(); g.fill();
+        g.shadowBlur = 0;
+        g.fillStyle = C.orange; g.fillRect(x - 3, y + 9, 6, 7);
+      }
+      if (api.state === 'play' && !foes.length) {
+        g.fillStyle = C.neon; g.textAlign = 'center'; g.font = 'italic 700 40px "Barlow Condensed", sans-serif';
+        g.fillText('Dalga ' + (wave + 1), w / 2, h * 0.4);
+      }
+    }
+  });
+})();
+</script>
+</body>
+</html>

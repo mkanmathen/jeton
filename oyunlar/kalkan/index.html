@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kalkan · Jeton</title>
+<meta name="description" content="Çekirdeğin çevresindeki kalkanı döndür, her yönden gelen mermileri karşıla. Tarayıcıda oynanan ücretsiz refleks oyunu.">
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../ortak/jeton.css">
+</head>
+<body>
+<script src="../../ortak/jeton.js"></script>
+<script>
+(function () {
+  'use strict';
+  var C = Jeton.colors, CORE = 20;
+  // projectiles are polar: angle a, distance d from the core, radial speed v, angular speed w (curved ones)
+  var ang, shots, sparks, lives, spawnT, lastA, blocked, hurtT, glowT;
+
+  function norm(a) { while (a > Math.PI) a -= 6.283185; while (a < -Math.PI) a += 6.283185; return a; }
+  function centreY(api) { return api.height / 2 + 24; }
+  function ringR(api) { return api.clamp(Math.min(api.width, api.height - 90) * 0.17, 52, 92); }
+  function halfArc(api) { return 0.68 - 0.24 * api.intensity; }
+  function reach(api) { return Math.sqrt(api.width * api.width + api.height * api.height) / 2 + 30; }
+  function aim(api) { ang = Math.atan2(api.pointer.y - centreY(api), api.pointer.x - api.width / 2); }
+  function burst(x, y, color, n) {
+    for (var i = 0; i < n && sparks.length < 60; i++) {
+      var a = Math.random() * 6.283, v = 50 + Math.random() * 140;
+      sparks.push({ x: x, y: y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0.4, c: color });
+    }
+  }
+  function launch(api, a, delay, curve) {
+    var d = reach(api), v = d / (3.8 - 2 * api.intensity);       // same flight time on every screen
+    shots.push({ a: a, d: d + v * delay, v: v, w: curve, passed: false });
+  }
+
+  Jeton.game({
+    id: 'kalkan',
+    title: 'Kalkan',
+    description: 'Kalkanı çevirip mermileri karşıla. Çekirdeğe ulaşan her mermi bir can götürür.',
+    controls: ['<b>Fare ya da parmak:</b> kalkan imlecin yönüne döner', '<b>Sol / sağ ok</b> kalkanı döndürür'],
+    stats: [{ id: 'can', label: 'Can' }],
+    music: { preset: 3, bpm: 104 },
+
+    reset: function (api) {
+      ang = -Math.PI / 2; shots = []; sparks = []; lives = 3; spawnT = 1; lastA = -Math.PI / 2;
+      blocked = 0; hurtT = 0; glowT = 0;
+      api.setStat('can', lives);
+    },
+    idle: function (dt) { ang += 0.6 * dt; },
+    onPointerMove: function (api) { aim(api); },
+    onPointerDown: function (api) { aim(api); },
+
+    update: function (dt, api) {
+      var k = api.intensity = Math.min(1, api.time / 110), R = ringR(api), half = halfArc(api), i;
+      ang = norm(ang + api.axisX() * 4.8 * dt);
+      hurtT = Math.max(0, hurtT - dt); glowT = Math.max(0, glowT - dt);
+
+      spawnT -= dt;
+      if (spawnT <= 0 && shots.length < 30) {
+        spawnT = Math.max(0.38, 1.9 - 1.25 * k - Math.max(0, api.time - 110) * 0.004);
+        // each one arrives within reach of the last, so the keyboard can keep up
+        lastA = norm(lastA + api.rnd(-2.6, 2.6));
+        var curve = api.time > 25 && Math.random() < 0.15 + 0.3 * k ? api.rnd(0.25, 0.55) * (Math.random() < 0.5 ? -1 : 1) : 0;
+        launch(api, lastA, 0, curve);
+        if (api.time > 40 && Math.random() < 0.15 + 0.3 * k) {      // a partner slightly behind and to one side
+          lastA = norm(lastA + api.rnd(0.7, 1.4) * (Math.random() < 0.5 ? -1 : 1));
+          launch(api, lastA, 0.4, 0);
+        }
+      }
+      for (i = shots.length - 1; i >= 0; i--) {
+        var s = shots[i]; s.d -= s.v * dt; s.a = norm(s.a + s.w * dt);
+        if (!s.passed && s.d <= R + 6) {
+          if (Math.abs(norm(s.a - ang)) <= half + 0.1) {
+            shots.splice(i, 1); blocked++; glowT = 0.15; api.addScore(10); api.sfx.bounce();
+            burst(Math.cos(s.a) * R, Math.sin(s.a) * R, C.neon, 7);
+            continue;
+          }
+          s.passed = true;
+        }
+        if (s.d <= CORE) {
+          shots.splice(i, 1); lives--; hurtT = 0.5; api.setStat('can', lives); burst(0, 0, C.coin, 14);
+          if (lives <= 0) { api.gameOver({ title: 'Çekirdek söndü!', text: blocked + ' mermi karşıladın.' }); return; }
+          api.sfx.wrong(); api.flash();
+        }
+      }
+      for (i = sparks.length - 1; i >= 0; i--) {
+        var p = sparks[i]; p.t -= dt; p.x += p.vx * dt; p.y += p.vy * dt;
+        if (p.t <= 0) sparks.splice(i, 1);
+      }
+    },
+
+    draw: function (api) {
+      var g = api.ctx, w = api.width, h = api.height, cx = w / 2, cy = centreY(api), R = ringR(api), half = halfArc(api), i;
+      g.fillStyle = C.void; g.fillRect(0, 0, w, h);
+      g.strokeStyle = C.line; g.lineWidth = 1;
+      for (i = 1; i <= 5; i++) { g.beginPath(); g.arc(cx, cy, R * (0.5 + i * 0.9), 0, 6.283); g.stroke(); }
+      g.strokeStyle = C.wall; g.lineWidth = 6; g.beginPath(); g.arc(cx, cy, R, 0, 6.283); g.stroke();
+
+      g.lineCap = 'round';
+      for (i = 0; i < shots.length; i++) {
+        var s = shots[i], ca = Math.cos(s.a), sa = Math.sin(s.a);
+        g.strokeStyle = C.danger; g.globalAlpha = 0.45; g.lineWidth = 4;
+        g.beginPath(); g.moveTo(cx + ca * s.d, cy + sa * s.d); g.lineTo(cx + Math.cos(s.a - s.w * 0.12) * (s.d + 22), cy + Math.sin(s.a - s.w * 0.12) * (s.d + 22)); g.stroke();
+        g.globalAlpha = 1; g.fillStyle = C.danger;
+        g.beginPath(); g.arc(cx + ca * s.d, cy + sa * s.d, 6, 0, 6.283); g.fill();
+      }
+      for (i = 0; i < sparks.length; i++) {
+        var p = sparks[i]; g.globalAlpha = Math.max(0, p.t / 0.4); g.fillStyle = p.c; g.fillRect(cx + p.x - 2, cy + p.y - 2, 4, 4);
+      }
+      g.globalAlpha = 1;
+
+      // shield arc
+      g.shadowColor = C.neon; g.shadowBlur = glowT > 0 ? 26 : 14;
+      g.strokeStyle = glowT > 0 ? C.ink : C.neon; g.lineWidth = 9;
+      g.beginPath(); g.arc(cx, cy, R, ang - half, ang + half); g.stroke();
+      // core
+      g.shadowColor = C.coin; g.shadowBlur = 22;
+      g.fillStyle = hurtT > 0 || api.state === 'over' ? C.danger : C.coin;
+      g.beginPath(); g.arc(cx, cy, CORE + Math.sin(api.time * 4) * 1.5, 0, 6.283); g.fill();
+      g.shadowBlur = 0; g.lineCap = 'butt';
+      g.fillStyle = C.orange; g.beginPath(); g.arc(cx, cy, CORE * 0.5, 0, 6.283); g.fill();
+    }
+  });
+})();
+</script>
+</body>
+</html>

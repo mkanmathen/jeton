@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Işık sırası · Jeton</title>
+<meta name="description" content="Dört renkli ışığın yanma sırasını izle ve aynısını tekrarla. Tarayıcıda oynanan ücretsiz hafıza oyunu.">
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../ortak/jeton.css">
+</head>
+<body>
+<script src="../../ortak/jeton.js"></script>
+<script>
+(function () {
+  'use strict';
+  var C = Jeton.colors;
+  // four pads on a plus shape, so each arrow key points at its pad
+  var PADS = [
+    { key: 'ArrowUp', alt: 'w', c: 1, r: 0, color: C.neon, f: 392 },
+    { key: 'ArrowLeft', alt: 'a', c: 0, r: 1, color: C.violet, f: 330 },
+    { key: 'ArrowRight', alt: 'd', c: 2, r: 1, color: C.green, f: 494 },
+    { key: 'ArrowDown', alt: 's', c: 1, r: 2, color: C.gold, f: 262 }
+  ];
+  var LIMIT = 6;                                             // seconds allowed per press
+  var seq = [], phase = 'wait', t = 0, idx = 0, glow = [0, 0, 0, 0], inputT = LIMIT, miss = -1, idleT = 0, idleN = 0;
+
+  function layout(api) {
+    var s = Math.max(60, Math.min(api.width - 24, api.height - 114, 600));
+    return { s: s, p: s / 3, x0: (api.width - s) / 2, y0: 90 + (api.height - 114 - s) / 2 + 4 };
+  }
+  function light(i, api) { glow[i] = 1; api.sfx.tone('triangle', PADS[i].f, PADS[i].f, 0.28, 0.4); }
+  function nextRound(api) {
+    seq.push(Math.floor(Math.random() * 4));
+    phase = 'wait'; t = 0.8; idx = 0;
+    api.setStat('tur', seq.length);
+  }
+  function press(i, api) {
+    if (phase !== 'input') return;
+    if (seq[idx] === i) {
+      light(i, api); idx++; inputT = LIMIT;
+      if (idx === seq.length) { api.addScore(seq.length * 10); api.intensity = Math.min(1, seq.length / 15); nextRound(api); }
+    } else {
+      miss = i; glow[seq[idx]] = 1;                           // the pad that should have been pressed stays lit
+      api.gameOver({ title: 'Yanlış ışık', text: (seq.length - 1) + ' tur tamamladın.' });
+    }
+  }
+  function rr(g, x, y, w, h, r) {
+    g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r);
+    g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath();
+  }
+
+  Jeton.game({
+    id: 'isik-sirasi',
+    title: 'Işık sırası',
+    description: 'Işıkların yanma sırasını izle, sonra aynı sırayla bas. Her turda sıraya bir ışık eklenir; tek yanlış oyunu bitirir.',
+    controls: ['<b>Tıkla ya da dokun</b> ışığa basar', '<b>Ok tuşları</b> dört ışığa karşılık gelir'],
+    stats: [{ id: 'tur', label: 'Tur' }],
+    music: { preset: 4, bpm: 96 },
+
+    reset: function (api) {
+      seq = []; glow = [0, 0, 0, 0]; miss = -1; inputT = LIMIT;
+      nextRound(api);
+    },
+    onPointerDown: function (api) {
+      var L = layout(api), p = api.pointer;
+      for (var i = 0; i < 4; i++) {
+        var x = L.x0 + PADS[i].c * L.p, y = L.y0 + PADS[i].r * L.p;
+        if (p.x >= x && p.x < x + L.p && p.y >= y && p.y < y + L.p) { press(i, api); return; }
+      }
+    },
+    onKey: function (key, api) {
+      for (var i = 0; i < 4; i++) if (PADS[i].key === key || PADS[i].alt === key) { press(i, api); return; }
+    },
+
+    update: function (dt, api) {
+      for (var i = 0; i < 4; i++) glow[i] = Math.max(0, glow[i] - dt * 3);
+      if (phase === 'wait') { t -= dt; if (t <= 0) { phase = 'show'; idx = 0; t = 0; } }
+      else if (phase === 'show') {
+        t -= dt;
+        if (t <= 0) {
+          if (idx < seq.length) { light(seq[idx], api); idx++; t = Math.max(0.26, 0.6 - seq.length * 0.02); }
+          else { phase = 'input'; idx = 0; inputT = LIMIT; }
+        }
+      } else {
+        inputT -= dt;
+        if (inputT <= 0) api.gameOver({ title: 'Süre doldu', text: (seq.length - 1) + ' tur tamamladın.' });
+      }
+    },
+    idle: function (dt) {                                     // slow silent chase on the start screen
+      for (var i = 0; i < 4; i++) glow[i] = Math.max(0, glow[i] - dt * 1.6);
+      idleT -= dt;
+      if (idleT <= 0) { idleT = 0.7; glow[[0, 2, 3, 1][idleN++ % 4]] = 1; }
+    },
+
+    draw: function (api) {
+      var g = api.ctx, L = layout(api), gap = Math.max(4, L.p * 0.06), i;
+      g.fillStyle = C.void; g.fillRect(0, 0, api.width, api.height);
+      for (i = 0; i < 4; i++) {
+        var P = PADS[i], x = L.x0 + P.c * L.p + gap, y = L.y0 + P.r * L.p + gap, s = L.p - gap * 2, a = glow[i];
+        rr(g, x, y, s, s, s * 0.16);
+        g.fillStyle = C.wall; g.fill();
+        g.globalAlpha = 0.22 + 0.78 * a; g.shadowColor = P.color; g.shadowBlur = 30 * a;
+        g.fillStyle = P.color; g.fill();
+        g.globalAlpha = 1; g.shadowBlur = 0;
+        g.lineWidth = 3; g.strokeStyle = i === miss ? C.danger : P.color; g.stroke();
+        if (i === miss) { g.lineWidth = 6; g.stroke(); }
+      }
+      // centre: round number, whose turn it is, and the time left for the next press
+      var cx = L.x0 + L.s / 2, cy = L.y0 + L.s / 2, r = L.p * 0.36;
+      g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillStyle = C.ink; g.font = 'italic 700 ' + Math.round(L.p * 0.34) + 'px "Barlow Condensed", sans-serif';
+      g.fillText(String(seq.length), cx, cy - L.p * 0.06);
+      g.fillStyle = C.dim; g.font = '600 ' + Math.max(11, Math.round(L.p * 0.11)) + 'px Barlow, sans-serif';
+      g.fillText(api.state !== 'play' ? 'Tur' : phase === 'input' ? 'Sıra sende' : 'İzle', cx, cy + L.p * 0.2);
+      g.lineWidth = 3; g.strokeStyle = C.line; g.beginPath(); g.arc(cx, cy, r + 8, 0, 6.2832); g.stroke();
+      if (phase === 'input') {
+        g.strokeStyle = inputT < 2 ? C.danger : C.neon;
+        g.beginPath(); g.arc(cx, cy, r + 8, -1.5708, -1.5708 + 6.2832 * Math.max(0, inputT / LIMIT)); g.stroke();
+      }
+    }
+  });
+})();
+</script>
+</body>
+</html>

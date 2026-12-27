@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 250" role="img" aria-label="Üç şeritli neon pistte koşan turuncu küp, pembe blok, alçak bariyer ve altınlar">
+<rect width="400" height="250" fill="#0b0a1f"/>
+<path d="M150 40h100l110 210H40z" fill="#1a1750"/>
+<g stroke="#4fd8ff" stroke-width="2" fill="none"><path d="M150 40L40 250M183 40l-70 210M217 40l70 210M250 40l110 210"/></g>
+<g stroke="#2d2a6b" stroke-width="2"><path d="M129 80h142M103 130h194M72 190h256"/></g>
+<path d="M205 62h26v40h-26z" fill="#ff3d7f"/>
+<path d="M118 150h62v16h-62z" fill="#ff6a3d"/>
+<ellipse cx="258" cy="140" rx="9" ry="12" fill="#ffe066"/><ellipse cx="247" cy="100" rx="6" ry="8" fill="#ffe066"/>
+<path d="M176 186h48v44h-48z" fill="#ffb238"/><path d="M176 186l8-8h48l-8 8z" fill="#ffe066"/><path d="M224 186l8-8v44l-8 8z" fill="#ff6a3d"/>
+</svg>
