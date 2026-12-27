@@ -14,6 +14,35 @@
     danger: '#ff3d7f', gold: '#ffe066', ink: '#f3f0ff', dim: '#a9a4d6', violet: '#8f6bff', green: '#5dfc9b'
   };
 
+
+  // ---------- ticket wallet (kept in this browser only) ----------
+  // { fis: tickets in hand, toplam: tickets ever won, oduller: [prize ids], takili: { renk, sapka, yoldas } }
+  var WKEY = 'jeton-cuzdan';
+  function readWallet() {
+    var w = null;
+    try { w = JSON.parse(localStorage.getItem(WKEY)); } catch (e) {}
+    if (!w || typeof w !== 'object') w = {};
+    w.fis = Math.max(0, Math.floor(+w.fis || 0)); w.toplam = Math.max(w.fis, Math.floor(+w.toplam || 0));
+    if (!Array.isArray(w.oduller)) w.oduller = [];
+    if (!w.takili || typeof w.takili !== 'object') w.takili = {};
+    return w;
+  }
+  function writeWallet(w) { try { localStorage.setItem(WKEY, JSON.stringify(w)); return true; } catch (e) { return false; } }
+  Jeton.wallet = {
+    get: readWallet,
+    add: function (n) { var w = readWallet(); n = Math.max(0, Math.floor(n)); w.fis += n; w.toplam += n; writeWallet(w); return w; },
+    buy: function (id, price) {       // false when there are not enough tickets or it is already owned
+      var w = readWallet(); if (w.oduller.indexOf(id) >= 0 || w.fis < price) return false;
+      w.fis -= price; w.oduller.push(id); return writeWallet(w);
+    },
+    equip: function (slot, id) { var w = readWallet(); if (id) w.takili[slot] = id; else delete w.takili[slot]; writeWallet(w); return w; }
+  };
+  // Tickets for a finished round: one per `rate` points, at least one for any score, capped, plus a bonus for a new record.
+  Jeton.tickets = function (score, rate, record) {
+    if (!(score > 0)) return 0;
+    return Math.min(100, Math.max(1, Math.floor(score / (rate > 0 ? rate : 10)))) + (record ? 5 : 0);
+  };
+
   function el(tag, attrs, html) {
     var n = document.createElement(tag), k;
     for (k in attrs || {}) n.setAttribute(k, attrs[k]);
@@ -51,17 +80,19 @@
     side.appendChild(bestBox); side.appendChild(muteBtn); side.appendChild(pauseBtn);
     hud.appendChild(main); hud.appendChild(side);
     var panel = el('section', { 'class': 'panel' });
-    var ptitle = el('h1'), ptext = el('p'), pkeys = el('ul', { 'class': 'keys' });
+    var ptitle = el('h1'), ptext = el('p'), pfis = el('p', { 'class': 'fis', hidden: '' }), pkeys = el('ul', { 'class': 'keys' });
     var go = el('button', { id: 'go', type: 'button' }, 'Başla');
-    var back = el('a', { 'class': 'back', href: '../../' }, 'Jeton · tüm oyunlar');
+    var back = el('a', { 'class': 'back', href: '../../' }, 'Salona dön');
     ptitle.textContent = cfg.title; ptext.textContent = cfg.description;
     (cfg.controls || []).concat(['<b>P</b> duraklatır, <b>M</b> müziği ve sesi açar ya da kapatır']).forEach(function (c) { pkeys.appendChild(el('li', null, c)); });
-    [ptitle, ptext, pkeys, go, back].forEach(function (n) { panel.appendChild(n); });
+    [ptitle, ptext, pfis, pkeys, go, back].forEach(function (n) { panel.appendChild(n); });
     var flashEl = el('div', { id: 'flash' });
     [canvas, hud, panel, flashEl].forEach(function (n) { document.body.appendChild(n); });
     var scoreEl = main.lastChild, bestEl = bestBox.lastChild;
 
     // ---------- state ----------
+    var rate = 10;       // points per ticket, from this game's meta.json
+    try { fetch('meta.json').then(function (r) { return r.json(); }).then(function (m) { if (m && m.fis > 0) rate = m.fis; }).catch(function () {}); } catch (e) {}
     var bestKey = 'jeton-' + cfg.id + '-rekor', best = 0;
     try { best = parseInt(localStorage.getItem(bestKey), 10) || 0; } catch (e) {}
     bestEl.textContent = best;
@@ -184,7 +215,7 @@
     function call(name, a, b) { if (typeof cfg[name] === 'function') { try { return cfg[name](a, b); } catch (e) { fail(e); } } }
     function showPanel(title, text, btn, over) {
       ptitle.textContent = title; ptext.textContent = text; go.textContent = btn;
-      pkeys.hidden = true; panel.classList.toggle('over', !!over); panel.hidden = false;
+      pkeys.hidden = true; pfis.hidden = true; panel.classList.toggle('over', !!over); panel.hidden = false;
       try { go.focus({ preventScroll: true }); } catch (e) {}
     }
     function start() {
@@ -214,6 +245,10 @@
       var record = api.score > best;
       if (record) { best = api.score; api.best = best; bestEl.textContent = best; try { localStorage.setItem(bestKey, String(best)); } catch (e) {} }
       showPanel(o.title || (o.win ? 'Tebrikler!' : 'Oyun bitti'), (record ? 'Yeni rekor: ' : 'Skor: ') + api.score + '.' + (o.text ? ' ' + o.text : ''), 'Tekrar oyna', !o.win);
+      var won = Jeton.tickets(api.score, rate, record), purse = Jeton.wallet.add(won);
+      api.tickets = won;
+      pfis.textContent = won ? '+' + won + ' fiş kazandın' + (record ? ' (5 fiş rekor ödülü)' : '') + '. Cüzdanında ' + purse.fis + ' fiş var.' : 'Bu el fiş çıkmadı. Cüzdanında ' + purse.fis + ' fiş var.';
+      pfis.hidden = false;
     };
     Jeton.start = start; Jeton.pause = pause;
 

@@ -2,5 +2,6 @@
   "slug": "kup-atlayisi",
   "title": "Küp atlayışı",
   "description": "Basılı tutup güç topla, bırak ve sıradaki platforma atla. Tam ortaya inersen bonus.",
-  "tags": ["3D", "Tek tuş"]
+  "tags": ["3D", "Tek tuş"],
+  "fis": 1
 }

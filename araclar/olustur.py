@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Rebuilds index.html (the home page) from oyunlar/*/meta.json and kapak.svg."""
+"""Rebuilds index.html (the walkable hall) and liste.html (the plain list) from oyunlar/*/meta.json and kapak.svg."""
 import html, json, locale, os, re
 
 here = os.path.dirname(os.path.abspath(__file__))
@@ -41,5 +41,10 @@ for i, m in enumerate(games):
 n3 = sum(1 for m in games if m['tags'][0] == '3D')
 page = open(os.path.join(here, 'sablon.html'), encoding='utf-8').read()
 page = page.replace('{{KARTLAR}}', '\n'.join(cards)).replace('{{TOPLAM}}', str(len(games))).replace('{{N3D}}', str(n3)).replace('{{N2D}}', str(len(games) - n3))
-open(os.path.join(site, 'index.html'), 'w', encoding='utf-8').write(page)
+open(os.path.join(site, 'liste.html'), 'w', encoding='utf-8').write(page)
+
+hall = open(os.path.join(here, 'salon.html'), encoding='utf-8').read()
+data = json.dumps([{'s': m['slug'], 't': m['title'], 'k': m['tags'][0]} for m in games], ensure_ascii=False, separators=(',', ':'))
+hall = hall.replace('{{OYUNLAR}}', data).replace('{{TOPLAM}}', str(len(games)))
+open(os.path.join(site, 'index.html'), 'w', encoding='utf-8').write(hall)
 print('%d oyun (%d 3D, %d 2D)' % (len(games), n3, len(games) - n3))

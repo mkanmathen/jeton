@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Tünel yılanı · Jeton</title>
+<title>Tünel yılanı · Atari Salonu</title>
 <meta name="description" content="Yılanı tünelde uçur, engellerin boşluğundan geç, ışık kürelerini topla. Tarayıcıda oynanan ücretsiz 3D yılan oyunu.">
 <meta property="og:title" content="Tünel yılanı">
 <meta property="og:description" content="Tünelde uçan bir yılan, dönen engeller, hızlanan müzik. Tarayıcıda hemen oyna.">
@@ -115,12 +115,13 @@
     <li><b>P</b> duraklatır, <b>M</b> müziği ve sesi açar ya da kapatır</li>
   </ul>
   <button id="go" type="button">Başla</button>
-  <a class="back" href="../../">Jeton · tüm oyunlar</a>
+  <a class="back" href="../../">Salona dön</a>
 </section>
 
 <div id="flash"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="../../ortak/jeton.js"></script>
 <script>
 (function () {
   'use strict';
@@ -437,7 +438,8 @@
     flash.classList.remove('on'); void flash.offsetWidth; flash.classList.add('on');
     var record = score > best;
     if (record) { best = score; bestEl.textContent = best; try { localStorage.setItem('tunel-yilani-rekor', String(best)); } catch (e) {} }
-    showPanel('Çarptın!', (record ? 'Yeni rekor: ' : 'Skor: ') + score + '. Yılan ' + length + ' boğuma ulaştı.', 'Tekrar oyna', true);
+    var won = Jeton.tickets(score, 30, record), purse = Jeton.wallet.add(won);
+    showPanel('Çarptın!', (record ? 'Yeni rekor: ' : 'Skor: ') + score + '. Yılan ' + length + ' boğuma ulaştı. ' + (won ? '+' + won + ' fiş kazandın. ' : '') + 'Cüzdanında ' + purse.fis + ' fiş var.', 'Tekrar oyna', true);
   }
   function showPanel(title, text, btn, over) {
     ptitle.textContent = title; ptext.textContent = text; go.textContent = btn;

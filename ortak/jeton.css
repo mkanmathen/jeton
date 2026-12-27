@@ -48,6 +48,8 @@ body {
   font-size: 52px; line-height: .95; text-transform: uppercase; text-wrap: balance;
 }
 .panel p { margin: 0; font-size: 17px; line-height: 1.45; }
+.panel .fis { color: #ffe066; font-weight: 600; font-size: 16px; }
+.panel .fis[hidden] { display: none; }
 .keys { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; font-size: 14px; color: var(--ink-dim); }
 .keys[hidden] { display: none; }
 .keys b { color: var(--ink); font-weight: 600; }

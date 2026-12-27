@@ -2,5 +2,6 @@
   "slug": "daralan-cember",
   "title": "Daralan çember",
   "description": "Çemberde dönen noktanın yönünü tek tuşla değiştir. Dikenlerden kaç, altınları topla.",
-  "tags": ["2D", "Tek tuş"]
+  "tags": ["2D", "Tek tuş"],
+  "fis": 20
 }

@@ -2,5 +2,6 @@
   "slug": "kalkan",
   "title": "Kalkan",
   "description": "Kalkanı çekirdeğin çevresinde döndür, her yönden gelen mermileri karşıla.",
-  "tags": ["2D", "Fare · klavye · dokunmatik"]
+  "tags": ["2D", "Fare · klavye · dokunmatik"],
+  "fis": 30
 }

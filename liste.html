@@ -1,0 +1,624 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Oyun listesi · Atari Salonu</title>
+<meta name="description" content="Atari Salonu'ndaki 50 oyunun listesi. Tarayıcıda hemen oyna, skoruna göre fiş kazan. İndirme yok, kayıt yok.">
+<meta property="og:title" content="Atari Salonu · oyun listesi">
+<meta property="og:description" content="Tarayıcıda hemen oynanan 50 küçük oyun. İndirme yok, kayıt yok.">
+<meta property="og:type" content="website">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600&family=Barlow+Condensed:ital,wght@1,700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    /* layout: left-aligned masthead, then a grid of game cabinets; one dark arcade world, no light theme */
+    --void: #0b0a1f;
+    --panel: #15133a;
+    --line: #2d2a6b;
+    --coin: #ffb238;
+    --neon: #4fd8ff;
+    --ink: #f3f0ff;
+    --ink-dim: #a9a4d6;
+    --font-display: "Barlow Condensed", "Arial Narrow", "Helvetica Neue", sans-serif;
+    --font-body: "Barlow", "Helvetica Neue", Arial, sans-serif;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    background: var(--void); color: var(--ink);
+    font: 400 17px/1.5 var(--font-body);
+    min-height: 100vh; display: flex; flex-direction: column;
+  }
+  .wrap { width: min(1080px, 100%); margin: 0 auto; padding: 0 20px; }
+  header { padding: 48px 0 36px; border-bottom: 1px solid var(--line); }
+  .brand { display: flex; align-items: center; gap: 14px; }
+  .brand img { width: 52px; height: 52px; }
+  h1 {
+    margin: 0; font-family: var(--font-display); font-style: italic; font-weight: 700;
+    font-size: clamp(44px, 10vw, 88px); line-height: .9; text-transform: uppercase; letter-spacing: .01em;
+  }
+  .tagline { margin: 18px 0 0; max-width: 34em; font-size: 20px; color: var(--ink-dim); text-wrap: balance; }
+  .tagline b { color: var(--coin); font-weight: 600; }
+  .links { display: flex; flex-wrap: wrap; gap: 10px 22px; margin-top: 18px; font-size: 14px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
+  .links a { color: var(--neon); text-underline-offset: 3px; }
+  .links a:focus-visible { outline: 3px solid var(--neon); outline-offset: 3px; }
+  .links span { color: var(--ink-dim); }
+  .links b { color: var(--coin); font-variant-numeric: tabular-nums; }
+
+  main { flex: 1; padding: 32px 0 56px; }
+  .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin-bottom: 20px; }
+  h2 { margin: 0; font-size: 13px; font-weight: 600; letter-spacing: .16em; text-transform: uppercase; color: var(--ink-dim); }
+  .filters { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
+  .filters button {
+    font: 600 13px var(--font-body); letter-spacing: .08em; text-transform: uppercase;
+    color: var(--ink-dim); background: none; border: 1px solid var(--line); padding: 8px 14px; cursor: pointer;
+    font-variant-numeric: tabular-nums;
+  }
+  .filters button:hover { color: var(--ink); border-color: var(--ink-dim); }
+  .filters button[aria-pressed="true"] { color: var(--void); background: var(--coin); border-color: var(--coin); }
+  .filters button:focus-visible { outline: 3px solid var(--neon); outline-offset: 3px; }
+  .games { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 24px; list-style: none; margin: 0; padding: 0; }
+  .game[hidden] { display: none; }
+  .game a {
+    display: flex; flex-direction: column; height: 100%;
+    background: var(--panel); border: 1px solid var(--line); color: inherit; text-decoration: none;
+    transition: transform .15s ease, border-color .15s ease;
+  }
+  .game a:hover { transform: translateY(-4px); border-color: var(--coin); }
+  .game a:focus-visible { outline: 3px solid var(--neon); outline-offset: 3px; }
+  .game img { display: block; width: 100%; height: auto; aspect-ratio: 8 / 5; background: var(--void); }
+  .info { display: flex; flex-direction: column; gap: 8px; padding: 18px 20px 20px; flex: 1; }
+  .game h3 { margin: 0; font-family: var(--font-display); font-style: italic; font-weight: 700; font-size: 34px; line-height: 1; text-transform: uppercase; }
+  .game p { margin: 0; color: var(--ink-dim); }
+  .meta { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: auto; padding-top: 10px; font-size: 13px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--neon); }
+  .play { color: var(--coin); margin-left: auto; }
+
+  footer { border-top: 1px solid var(--line); padding: 20px 0 28px; font-size: 14px; color: var(--ink-dim); }
+  @media (prefers-reduced-motion: reduce) { .game a { transition: none; } .game a:hover { transform: none; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="brand"><img src="favicon.svg" alt=""><h1>Atari Salonu</h1></div>
+    <p class="tagline">Tarayıcıda hemen oynanan 50 oyun. Skoruna göre fiş kazan, mağazada ödüle çevir. <b>Jeton gerekmez</b>.</p>
+    <nav class="links" aria-label="Site"><a href="./">Salonda yürü</a><a href="magaza/">Ödül mağazası</a><span><b id="fis">0</b> fişin var</span></nav>
+  </div>
+</header>
+
+<main>
+  <div class="wrap">
+    <div class="bar">
+      <h2>Oyunlar</h2>
+      <div class="filters" role="group" aria-label="Oyunları süz">
+        <button type="button" data-kind="" aria-pressed="true">Tümü 50</button>
+        <button type="button" data-kind="3D" aria-pressed="false">3D 15</button>
+        <button type="button" data-kind="2D" aria-pressed="false">2D 35</button>
+      </div>
+    </div>
+    <ul class="games">
+      <li class="game" data-kind="3D">
+        <a href="oyunlar/tunel-yilani/">
+          <img src="oyunlar/tunel-yilani/kapak.svg" width="400" height="250" alt="Neon çizgili bir tünelde, pembe bir engelin önünde uçan turuncu yılan">
+          <div class="info">
+            <h3>Tünel yılanı</h3>
+            <p>Yılanı tünelde uçur, dönen engellerin boşluğundan geç, ışık kürelerini topla. Hızlandıkça müzik de hızlanır.</p>
+            <div class="meta"><span>3D</span><span>Fare · klavye · dokunmatik</span><span class="play">Oyna →</span></div>
+          </div>
+        </a>
+      </li>
+      <li class="game" data-kind="3D">
+        <a href="oyunlar/asteroit-kusagi/">
+          <img src="oyunlar/asteroit-kusagi/kapak.svg" width="400" height="250" alt="Pembe asteroitlerin arasından uçan turuncu gemi ve altın kristal">
+          <div class="info">
+            <h3>Asteroit kuşağı</h3>
+            <p>Dönen asteroitlerin arasından uç, altın kristalleri topla. Tek çarpışma oyunu bitirir.</p>
+            <div class="meta"><span>3D</span><span>Fare · klavye · dokunmatik</span><span class="play">Oyna →</span></div>
+          </div>
+        </a>
+      </li>
+      <li class="game" data-kind="3D">
+        <a href="oyunlar/duvar-deligi/">
+          <img src="oyunlar/duvar-deligi/kapak.svg" width="400" height="250" alt="Dokuz hücreli pembe duvarın yeşil çerçeveli deliğine giren turuncu küp">
+          <div class="info">
+            <h3>Duvar deliği</h3>
+            <p>Duvarlar üstüne geliyor. Küpü dokuz hücreden boş olana taşı ve delikten geç.</p>
+            <div class="meta"><span>3D</span><span>Klavye · dokunmatik</span><span class="play">Oyna →</span></div>
+          </div>
+        </a>
+      </li>
+      <li class="game" data-kind="3D">
+        <a href="oyunlar/halka-ucusu/">
+          <img src="oyunlar/halka-ucusu/kapak.svg" width="400" height="250" alt="Uzayda iç içe görünen parlak halkalara doğru uçan turuncu gemi">
+          <div class="info">
+            <h3>Halka uçuşu</h3>
+            <p>Gemini halkaların içinden geçir. Kaçan her halka bir can götürür; halkalar küçülür ve hızlanır.</p>
+            <div class="meta"><span>3D</span><span>Fare · klavye · dokunmatik</span><span class="play">Oyna →</span></div>
+          </div>
+        </a>
+      </li>
+      <li class="game" data-kind="3D">
+        <a href="oyunlar/hiz-pisti/">
+          <img src="oyunlar/hiz-pisti/kapak.svg" width="400" height="250" alt="Gece otoyolunda pembe arabaların arasından geçen turuncu araba">
+          <div class="info">
+            <h3>Hız pisti</h3>
+            <p>Gece otoyolunda trafiğin arasından süzül. Her sollama puan, hız hep artar.</p>
+            <div class="meta"><span>3D</span><span>Fare · klavye · dokunmatik</span><span class="play">Oyna →</span></div>
+          </div>
+        </a>
+      </li>
+      <li class="game" data-kind="3D">
+        <a href="oyunlar/kayan-kup/">
+          <img src="oyunlar/kayan-kup/kapak.svg" width="400" height="250" alt="Zikzak çizen mor yolda kayan turuncu küp ve altın elmaslar">
+          <div class="info">
+            <h3>Kayan küp</h3>
+            <p>Küp dar yolda kayar. Yol dönünce dokunup yön değiştir, düşmeden elmasları topla.</p>
+            <div class="meta"><span>3D</span><span>Tek tuş</span><span class="play">Oyna →</span></div>
+          </div>
+        </a>
+      </li>
+      <li class="game" data-kind="3D">
+        <a href="oyunlar/kopru-kosusu/">
+          <img src="oyunlar/kopru-kosusu/kapak.svg" width="400" height="250" alt="Boşlukta asılı parçalı mor köprünün üstünde zıplayan turuncu top" loading="lazy">
+          <div class="info">
+            <h3>Köprü koşusu</h3>
+            <p>Topu dar köprüde yönlendir, boşlukların üstünden zıpla. Köprü daralır, top hızlanır.</p>
+            <div class="meta"><span>3D</span><span>Fare · klavye · dokunmatik</span><span class="play">Oyna →</span></div>
+          </div>
+        </a>
+      </li>
+      <li class="game" data-kind="3D">
+        <a href="oyunlar/kule-istifi/">
+          <img src="oyunlar/kule-istifi/kapak.svg" width="400" height="250" alt="Üst üste dizilmiş renkli katlardan bir kule ve üstünde kayan yeni kat" loading="lazy">
+          <div class="info">
+            <h3>Kule istifi</h3>
+            <p>Kayan katı tam zamanında bırak. Taşan kısım kesilir, kule ne kadar yükselecek?</p>
+            <div class="meta"><span>3D</span><span>Tek tuş</span><span class="play">Oyna →</span></div>
+          </div>
+        </a>
+      </li>
+      <li class="game" data-kind="3D">
+        <a href="oyunlar/kup-atlayisi/">
+          <img src="oyunlar/kup-atlayisi/kapak.svg" width="400" height="250" alt="Bir platformdan diğerine yay çizerek atlayan turuncu küp" loading="lazy">
+          <div class="info">
+            <h3>Küp atlayışı</h3>
+            <p>Basılı tutup güç topla, bırak ve sıradaki platforma atla. Tam ortaya inersen bonus.</p>
+            <div class="meta"><span>3D</span><span>Tek tuş</span><span class="play">Oyna →</span></div>
+          </div>
+        </a>
+      </li>
+      <li class="game" data-kind="3D">
+        <a href="oyunlar/lazer-izgarasi/">
+          <img src="oyunlar/lazer-izgarasi/kapak.svg" width="400" height="250" alt="Beşe beş ızgarada pembe lazer ışınlarından kaçan turuncu top ve altın jeton" loading="lazy">
+          <div class="info">
+            <h3>Lazer ızgarası</h3>
+            <p>Işığı yanan satır ve sütunlardan çekil, lazer ateşlenmeden jetonları topla.</p>
+            <div class="meta"><span>3D</span><span>Klavye · dokunmatik</span><span class="play">Oyna →</span></div>
+          </div>
+        </a>
+      </li>
+      <li class="game" data-kind="3D">
+        <a href="oyunlar/meteor-yagmuru/">
+          <img src="oyunlar/meteor-yagmuru/kapak.svg" width="400" height="250" alt="Neon ızgaralı bir zemine düşen pembe meteorlar ve turuncu bir top" loading="lazy">
+          <div class="info">
+            <h3>Meteor yağmuru</h3>
+            <p>Gölgesi büyüyen yere meteor düşer. Zamanında kaç, kristalleri topla.</p>
+            <div class="meta"><span>3D</span><span>Fare · klavye · dokunmatik</span><span class="play">Oyna →</span></div>
+          </div>
+        </a>
+      </li>
+      <li class="game" data-kind="3D">
+        <a href="oyunlar/serit-kosusu/">
+          <img src="oyunlar/serit-kosusu/kapak.svg" width="400" height="250" alt="Üç şeritli neon pistte koşan turuncu küp, pembe blok, alçak bariyer ve altınlar" loading="lazy">
+          <div class="info">
+            <h3>Şerit koşusu</h3>
+            <p>Üç şeritli pistte koş: alçak bariyerlerden atla, yüksek bloklardan kaç, altınları topla.</p>
+            <div class="meta"><span>3D</span><span>Klavye · dokunmatik</span><span class="play">Oyna →</span></div>
+          </div>
+        </a>
+      </li>
+      <li class="game" data-kind="3D">
+        <a href="oyunlar/top-dengesi/">
+          <img src="oyunlar/top-dengesi/kapak.svg" width="400" height="250" alt="Boşlukta eğik duran kare platformun üstünde turuncu bir top, altın elmaslar ve pembe tamponlar" loading="lazy">
+          <div class="info">
+            <h3>Top dengesi</h3>
+            <p>Boşlukta süzülen platformu eğ, topu düşürmeden altın elmasları topla.</p>
+            <div class="meta"><span>3D</span><span>Fare · klavye · dokunmatik</span><span class="play">Oyna →</span></div>
+          </div>
+        </a>
+      </li>
+      <li class="game" data-kind="3D">
+        <a href="oyunlar/tunel-donusu/">
+          <img src="oyunlar/tunel-donusu/kapak.svg" width="400" height="250" alt="Sekiz kenarlı mor tünelin zemininde yuvarlanan turuncu top, boşluk ve pembe blok" loading="lazy">
+          <div class="info">
+            <h3>Tünel dönüşü</h3>
+            <p>Sekiz kenarlı tünelde koş. Tüneli döndür; boşluklara basma, kırmızı bloklara çarpma.</p>
+            <div class="meta"><span>3D</span><span>Klavye · dokunmatik</span><span class="play">Oyna →</span></div>
+          </div>
+        </a>
+      </li>
+      <li class="game" data-kind="3D">
+        <a href="oyunlar/yorunge/">
+          <img src="oyunlar/yorunge/kapak.svg" width="400" height="250" alt="Parlayan bir gezegenin çevresindeki iki yörüngede dönen gemi, pembe enkaz ve altın yıldızlar" loading="lazy">
+          <div class="info">
+            <h3>Yörünge</h3>
+            <p>Gezegenin çevresinde dön, yörünge değiştirerek enkazdan kaç ve yıldızları topla.</p>
+            <div class="meta"><span>3D</span><span>Tek tuş</span><span class="play">Oyna →</span></div>
+          </div>
+        </a>
+      </li>
+      <li class="game" data-kind="2D">
+        <a href="oyunlar/balon-avi/">
+          <img src="oyunlar/balon-avi/kapak.svg" width="400" height="250" alt="Yükselen renkli balonlar ve aralarında dikenli pembe bir mayın" loading="lazy">
+          <div class="info">
+            <h3>Balon avı</h3>
+            <p>Yükselen balonları kaçmadan patlat; dikenli mayınlara sakın dokunma.</p>
+            <div class="meta"><span>2D</span><span>Fare · klavye · dokunmatik</span><span class="play">Oyna →</span></div>
+          </div>
+        </a>
+      </li>
+      <li class="game" data-kind="2D">
+        <a href="oyunlar/blok-yerlestirme/">
+          <img src="oyunlar/blok-yerlestirme/kapak.svg" width="400" height="250" alt="Izgaralı tahtaya yerleştirilmiş renkli bloklar ve altta üç yeni parça" loading="lazy">
+          <div class="info">
+            <h3>Blok yerleştirme</h3>
+            <p>Parçaları tahtaya sürükle, satır ve sütunları doldurup temizle. Yer kalmayınca oyun biter.</p>
+            <div class="meta"><span>2D</span><span>Fare · klavye · dokunmatik</span><span class="play">Oyna →</span></div>
+          </div>
+        </a>
+      </li>
+      <li class="game" data-kind="2D">
+        <a href="oyunlar/cizgi-surusu/">
+          <img src="oyunlar/cizgi-surusu/kapak.svg" width="400" height="250" alt="Kıvrılan neon yolda ilerleyen turuncu araba, altın işaret ve kırmızı koni" loading="lazy">
+          <div class="info">
+            <h3>Çizgi sürüşü</h3>
+            <p>Kıvrılan neon yoldan çıkma. Altın işaretleri topla, kırmızı konilere çarpma.</p>
+            <div class="meta"><span>2D</span><span>Fare · klavye · dokunmatik</span><span class="play">Oyna →</span></div>
+          </div>
+        </a>
+      </li>
+      <li class="game" data-kind="2D">
+        <a href="oyunlar/daralan-cember/">
+          <img src="oyunlar/daralan-cember/kapak.svg" width="400" height="250" alt="Çember üzerinde dönen turuncu nokta, pembe dikenler ve bir altın" loading="lazy">
+          <div class="info">
+            <h3>Daralan çember</h3>
+            <p>Çemberde dönen noktanın yönünü tek tuşla değiştir. Dikenlerden kaç, altınları topla.</p>
+            <div class="meta"><span>2D</span><span>Tek tuş</span><span class="play">Oyna →</span></div>
+          </div>
+        </a>
+      </li>
+      <li class="game" data-kind="2D">
+        <a href="oyunlar/derin-dalis/">
+          <img src="oyunlar/derin-dalis/kapak.svg" width="400" height="250" alt="Kayalar ve kırmızı mayınlar arasında dalan turuncu denizaltı ve hava kabarcıkları" loading="lazy">
+          <div class="info">
+            <h3>Derin dalış</h3>
+            <p>Denizaltıyla hendeğe dal. Mayın ve kayalardan kaç, kabarcıklarla havanı tazele.</p>
+            <div class="meta"><span>2D</span><span>Fare · klavye · dokunmatik</span><span class="play">Oyna →</span></div>
+          </div>
+        </a>
+      </li>
+      <li class="game" data-kind="2D">
+        <a href="oyunlar/duvardan-duvara/">
+          <img src="oyunlar/duvardan-duvara/kapak.svg" width="400" height="250" alt="İki duvar arasında atlayan turuncu kare, pembe dikenler, testere ve altınlar" loading="lazy">
+          <div class="info">
+            <h3>Duvardan duvara</h3>
+            <p>Tek tuşla karşı duvara atla. Dikenlerden ve testerelerden kaç, altınları topla.</p>
+            <div class="meta"><span>2D</span><span>Tek tuş</span><span class="play">Oyna →</span></div>
+          </div>
+        </a>
+      </li>
+      <li class="game" data-kind="2D">
+        <a href="oyunlar/hafiza-kartlari/">
+          <img src="oyunlar/hafiza-kartlari/kapak.svg" width="400" height="250" alt="Kapalı kartlar arasında açılmış iki mavi daire ve bir turuncu üçgen" loading="lazy">
+          <div class="info">
+            <h3>Hafıza kartları</h3>
+            <p>Kapalı kartları ikişer ikişer aç, aynı neon şekilleri eşleştir. Tahtalar gittikçe büyür.</p>
+            <div class="meta"><span>2D</span><span>Fare · klavye · dokunmatik</span><span class="play">Oyna →</span></div>
+          </div>
+        </a>
+      </li>
+      <li class="game" data-kind="2D">
+        <a href="oyunlar/hava-hokeyi/">
+          <img src="oyunlar/hava-hokeyi/kapak.svg" width="400" height="250" alt="Neon çizgili hokey masası, pembe ve turuncu tokmaklar, beyaz disk" loading="lazy">
+          <div class="info">
+            <h3>Hava hokeyi</h3>
+            <p>Diski rakip kaleye yolla, kendi kaleni koru. Kalende üç gol görürsen maç biter.</p>
+            <div class="meta"><span>2D</span><span>Fare · klavye · dokunmatik</span><span class="play">Oyna →</span></div>
+          </div>
+        </a>
+      </li>
+      <li class="game" data-kind="2D">
+        <a href="oyunlar/isiklari-sondur/">
+          <img src="oyunlar/isiklari-sondur/kapak.svg" width="400" height="250" alt="Üçe üç ızgarada artı biçiminde yanan sarı ışıklar" loading="lazy">
+          <div class="info">
+            <h3>Işıkları söndür</h3>
+            <p>Bastığın ışık ve dört komşusu yanıp söner. Tahtadaki bütün ışıkları söndür.</p>
+            <div class="meta"><span>2D</span><span>Fare · klavye · dokunmatik</span><span class="play">Oyna →</span></div>
+          </div>
+        </a>
+      </li>
+      <li class="game" data-kind="2D">
+        <a href="oyunlar/isik-avi/">
+          <img src="oyunlar/isik-avi/kapak.svg" width="400" height="250" alt="Dörde dört yuvarlak ışık panosu; ikisi altın, biri kırmızı yanıyor" loading="lazy">
+          <div class="info">
+            <h3>Işık avı</h3>
+            <p>Altın yanan ışıklara sönmeden dokun. Kırmızı yananlara sakın dokunma.</p>
+            <div class="meta"><span>2D</span><span>Fare · klavye · dokunmatik</span><span class="play">Oyna →</span></div>
+          </div>
+        </a>
+      </li>
+      <li class="game" data-kind="2D">
+        <a href="oyunlar/isik-sirasi/">
+          <img src="oyunlar/isik-sirasi/kapak.svg" width="400" height="250" alt="Artı biçiminde dizilmiş dört renkli ışık, üstteki mavi ışık yanıyor" loading="lazy">
+          <div class="info">
+            <h3>Işık sırası</h3>
+            <p>Işıkların yanma sırasını izle ve aynı sırayla bas. Her turda sıra bir ışık uzar.</p>
+            <div class="meta"><span>2D</span><span>Fare · klavye · dokunmatik</span><span class="play">Oyna →</span></div>
+          </div>
+        </a>
+      </li>
+      <li class="game" data-kind="2D">
+        <a href="oyunlar/isik-tenisi/">
+          <img src="oyunlar/isik-tenisi/kapak.svg" width="400" height="250" alt="Üstte pembe, altta turuncu raket ve aralarında parlayan beyaz top" loading="lazy">
+          <div class="info">
+            <h3>Işık tenisi</h3>
+            <p>Bilgisayara karşı raket oyunu. Top her vuruşta hızlanır, üç top kaçırırsan maç biter.</p>
+            <div class="meta"><span>2D</span><span>Fare · klavye · dokunmatik</span><span class="play">Oyna →</span></div>
+          </div>
+        </a>
+      </li>
+      <li class="game" data-kind="2D">
+        <a href="oyunlar/kalkan/">
+          <img src="oyunlar/kalkan/kapak.svg" width="400" height="250" alt="Parlak çekirdeğin çevresinde dönen neon kalkan yayı ve yaklaşan pembe mermiler" loading="lazy">
+          <div class="info">
+            <h3>Kalkan</h3>
+            <p>Kalkanı çekirdeğin çevresinde döndür, her yönden gelen mermileri karşıla.</p>
+            <div class="meta"><span>2D</span><span>Fare · klavye · dokunmatik</span><span class="play">Oyna →</span></div>
+          </div>
+        </a>
+      </li>
+      <li class="game" data-kind="2D">
+        <a href="oyunlar/kaya-kirici/">
+          <img src="oyunlar/kaya-kirici/kapak.svg" width="400" height="250" alt="Köşeli kayalar arasında ateş eden turuncu üçgen gemi" loading="lazy">
+          <div class="info">
+            <h3>Kaya kırıcı</h3>
+            <p>Süzülen gemini döndür, it ve ateş et; büyük kayalar küçük parçalara bölünür.</p>
+            <div class="meta"><span>2D</span><span>Fare · klavye · dokunmatik</span><span class="play">Oyna →</span></div>
+          </div>
+        </a>
+      </li>
+      <li class="game" data-kind="2D">
+        <a href="oyunlar/kaydirmaca/">
+          <img src="oyunlar/kaydirmaca/kapak.svg" width="400" height="250" alt="Üçe üç tahtada kaydırılan taşlar ve bir boşluk" loading="lazy">
+          <div class="info">
+            <h3>Kaydırmaca</h3>
+            <p>Taşları boşluğa kaydırarak sıraya diz. Çözdükçe süre kazanırsın, tahta büyür.</p>
+            <div class="meta"><span>2D</span><span>Fare · klavye · dokunmatik</span><span class="play">Oyna →</span></div>
+          </div>
+        </a>
+      </li>
+      <li class="game" data-kind="2D">
+        <a href="oyunlar/kristal-esleme/">
+          <img src="oyunlar/kristal-esleme/kapak.svg" width="400" height="250" alt="Beş renkte kristallerle dolu ızgara, iki kristal değiştirilmek üzere seçili" loading="lazy">
+          <div class="info">
+            <h3>Kristal eşleme</h3>
+            <p>Komşu iki kristalin yerini değiştir, aynı renkten en az üçünü sıraya diz. Zincirler çok puan verir.</p>
+            <div class="meta"><span>2D</span><span>Fare · klavye · dokunmatik</span><span class="play">Oyna →</span></div>
+          </div>
+        </a>
+      </li>
+      <li class="game" data-kind="2D">
+        <a href="oyunlar/magara-ucusu/">
+          <img src="oyunlar/magara-ucusu/kapak.svg" width="400" height="250" alt="Kıvrılan bir mağaranın içinde iz bırakarak uçan turuncu araç" loading="lazy">
+          <div class="info">
+            <h3>Mağara uçuşu</h3>
+            <p>Basılı tut yüksel, bırak alçal. Gittikçe daralan mağarada kayalara ve sütunlara değmeden uç.</p>
+            <div class="meta"><span>2D</span><span>Tek tuş</span><span class="play">Oyna →</span></div>
+          </div>
+        </a>
+      </li>
+      <li class="game" data-kind="2D">
+        <a href="oyunlar/mayin-taramasi/">
+          <img src="oyunlar/mayin-taramasi/kapak.svg" width="400" height="250" alt="Açılmış ve kapalı karelerden oluşan ızgarada bir bayrak ve bir mayın" loading="lazy">
+          <div class="info">
+            <h3>Mayın taraması</h3>
+            <p>Sayılara bakarak mayınların yerini bul, basmadan bütün güvenli kareleri aç.</p>
+            <div class="meta"><span>2D</span><span>Fare · klavye · dokunmatik</span><span class="play">Oyna →</span></div>
+          </div>
+        </a>
+      </li>
+      <li class="game" data-kind="2D">
+        <a href="oyunlar/neon-tugla/">
+          <img src="oyunlar/neon-tugla/kapak.svg" width="400" height="250" alt="Renkli neon tuğla sıraları, altında beyaz top ve turuncu raket" loading="lazy">
+          <div class="info">
+            <h3>Neon tuğla</h3>
+            <p>Topu raketle sektir, neon tuğlaları kır. Her tahta daha sık, top daha hızlı.</p>
+            <div class="meta"><span>2D</span><span>Fare · klavye · dokunmatik</span><span class="play">Oyna →</span></div>
+          </div>
+        </a>
+      </li>
+      <li class="game" data-kind="2D">
+        <a href="oyunlar/neon-yilan/">
+          <img src="oyunlar/neon-yilan/kapak.svg" width="400" height="250" alt="Izgaralı alanda altın yeme doğru kıvrılan turuncu yılan" loading="lazy">
+          <div class="info">
+            <h3>Neon yılan</h3>
+            <p>Yemleri topla, büyü ve hızlan. Duvara ya da kendi kuyruğuna çarpma.</p>
+            <div class="meta"><span>2D</span><span>Klavye · dokunmatik</span><span class="play">Oyna →</span></div>
+          </div>
+        </a>
+      </li>
+      <li class="game" data-kind="2D">
+        <a href="oyunlar/pota/">
+          <img src="oyunlar/pota/kapak.svg" width="400" height="250" alt="Noktalı bir yay çizerek neon potaya giden turuncu top" loading="lazy">
+          <div class="info">
+            <h3>Pota</h3>
+            <p>Topu geri çek, nişan al, potaya bırak. Çembere değmeden giren top iki sayı.</p>
+            <div class="meta"><span>2D</span><span>Fare · klavye · dokunmatik</span><span class="play">Oyna →</span></div>
+          </div>
+        </a>
+      </li>
+      <li class="game" data-kind="2D">
+        <a href="oyunlar/renkli-sepet/">
+          <img src="oyunlar/renkli-sepet/kapak.svg" width="400" height="250" alt="Üç renkte düşen toplar ve altta mavi bir sepet" loading="lazy">
+          <div class="info">
+            <h3>Renkli sepet</h3>
+            <p>Düşen topları aynı renkteki sepetle yakala. Sepeti taşı, rengini değiştir.</p>
+            <div class="meta"><span>2D</span><span>Fare · klavye · dokunmatik</span><span class="play">Oyna →</span></div>
+          </div>
+        </a>
+      </li>
+      <li class="game" data-kind="2D">
+        <a href="oyunlar/renk-kapisi/">
+          <img src="oyunlar/renk-kapisi/kapak.svg" width="400" height="250" alt="Üç renkli çubukların arasından düşen mavi top" loading="lazy">
+          <div class="info">
+            <h3>Renk kapısı</h3>
+            <p>Düşen topun rengini değiştir, kayan kapılardan yalnızca kendi renginden geç.</p>
+            <div class="meta"><span>2D</span><span>Fare · klavye · dokunmatik</span><span class="play">Oyna →</span></div>
+          </div>
+        </a>
+      </li>
+      <li class="game" data-kind="2D">
+        <a href="oyunlar/renk-nisani/">
+          <img src="oyunlar/renk-nisani/kapak.svg" width="400" height="250" alt="Dört sütunda inen renkli bloklar ve alttan ateş eden renkli top" loading="lazy">
+          <div class="info">
+            <h3>Renk nişanı</h3>
+            <p>Topun rengini değiştir, inen blokları kendi renkleriyle vur. Yanlış renk bloğu hızlandırır.</p>
+            <div class="meta"><span>2D</span><span>Fare · klavye · dokunmatik</span><span class="play">Oyna →</span></div>
+          </div>
+        </a>
+      </li>
+      <li class="game" data-kind="2D">
+        <a href="oyunlar/ritim-tuslari/">
+          <img src="oyunlar/ritim-tuslari/kapak.svg" width="400" height="250" alt="Dört şeritte vuruş çizgisine doğru düşen renkli notalar" loading="lazy">
+          <div class="info">
+            <h3>Ritim tuşları</h3>
+            <p>Düşen nota çizgiye geldiği anda şeridinin tuşuna bas. Seri uzadıkça puan katlanır.</p>
+            <div class="meta"><span>2D</span><span>Klavye · dokunmatik</span><span class="play">Oyna →</span></div>
+          </div>
+        </a>
+      </li>
+      <li class="game" data-kind="2D">
+        <a href="oyunlar/roket-inisi/">
+          <img src="oyunlar/roket-inisi/kapak.svg" width="400" height="250" alt="Engebeli arazideki neon piste alev püskürterek inen turuncu roket" loading="lazy">
+          <div class="info">
+            <h3>Roket inişi</h3>
+            <p>Roketi döndür, motoru ateşle ve yakıtın bitmeden piste dik ve yavaşça indir.</p>
+            <div class="meta"><span>2D</span><span>Klavye · dokunmatik</span><span class="play">Oyna →</span></div>
+          </div>
+        </a>
+      </li>
+      <li class="game" data-kind="2D">
+        <a href="oyunlar/sektir/">
+          <img src="oyunlar/sektir/kapak.svg" width="400" height="250" alt="Pembe zemin çizgisinin üstünde havada sektirilen iki top" loading="lazy">
+          <div class="info">
+            <h3>Sektir</h3>
+            <p>Topa dokun, havada tut. Top gittikçe ağırlaşır, sonra ikincisi gelir. Yere değerse biter.</p>
+            <div class="meta"><span>2D</span><span>Fare · klavye · dokunmatik</span><span class="play">Oyna →</span></div>
+          </div>
+        </a>
+      </li>
+      <li class="game" data-kind="2D">
+        <a href="oyunlar/suru/">
+          <img src="oyunlar/suru/kapak.svg" width="400" height="250" alt="Ortadaki turuncu oyuncuya her yandan saldıran pembe sürü ve altın kırıntıları" loading="lazy">
+          <div class="info">
+            <h3>Sürü</h3>
+            <p>Büyüyen sürüden kaç; silahın kendiliğinden ateş eder. Düşen altın kırıntılarını topla.</p>
+            <div class="meta"><span>2D</span><span>Fare · klavye · dokunmatik</span><span class="play">Oyna →</span></div>
+          </div>
+        </a>
+      </li>
+      <li class="game" data-kind="2D">
+        <a href="oyunlar/tam-isabet/">
+          <img src="oyunlar/tam-isabet/kapak.svg" width="400" height="250" alt="Yuvarlak bir kadranda altın yaya doğru dönen turuncu ibre" loading="lazy">
+          <div class="info">
+            <h3>Tam isabet</h3>
+            <p>Dönen ibreyi altın yayın üstünde durdur. Her isabette ibre hızlanır, yay küçülür.</p>
+            <div class="meta"><span>2D</span><span>Tek tuş</span><span class="play">Oyna →</span></div>
+          </div>
+        </a>
+      </li>
+      <li class="game" data-kind="2D">
+        <a href="oyunlar/uzay-nobeti/">
+          <img src="oyunlar/uzay-nobeti/kapak.svg" width="400" height="250" alt="Alttaki turuncu gemi ve yukarıdan dalga hâlinde süzülen pembe düşmanlar" loading="lazy">
+          <div class="info">
+            <h3>Uzay nöbeti</h3>
+            <p>Gemini kaydır, süzülen düşman dalgalarını vur, atışlarından ve dalışlarından kaç.</p>
+            <div class="meta"><span>2D</span><span>Fare · klavye · dokunmatik</span><span class="play">Oyna →</span></div>
+          </div>
+        </a>
+      </li>
+      <li class="game" data-kind="2D">
+        <a href="oyunlar/yagmur/">
+          <img src="oyunlar/yagmur/kapak.svg" width="400" height="250" alt="Pembe damlalar altında sağa sola kaçan turuncu top" loading="lazy">
+          <div class="info">
+            <h3>Yağmur</h3>
+            <p>Pembe damlalardan kaç, altın yıldızları topla. Yağmur gittikçe sıklaşır.</p>
+            <div class="meta"><span>2D</span><span>Fare · klavye · dokunmatik</span><span class="play">Oyna →</span></div>
+          </div>
+        </a>
+      </li>
+      <li class="game" data-kind="2D">
+        <a href="oyunlar/yercekimi-kosusu/">
+          <img src="oyunlar/yercekimi-kosusu/kapak.svg" width="400" height="250" alt="Zeminle tavan arasında dikenlerden kaçan turuncu kare" loading="lazy">
+          <div class="info">
+            <h3>Yerçekimi koşusu</h3>
+            <p>Tek tuşla yerçekimini çevir, zeminle tavan arasında koş. Dikenlerden ve boşluklardan kaç.</p>
+            <div class="meta"><span>2D</span><span>Tek tuş</span><span class="play">Oyna →</span></div>
+          </div>
+        </a>
+      </li>
+      <li class="game" data-kind="2D">
+        <a href="oyunlar/yildiz-savunmasi/">
+          <img src="oyunlar/yildiz-savunmasi/kapak.svg" width="400" height="250" alt="Ortadaki turuncu tarete her yönden yaklaşan pembe çokgenler" loading="lazy">
+          <div class="info">
+            <h3>Yıldız savunması</h3>
+            <p>Tareti çevir, her yönden gelen düşmanları çekirdeğe ulaşmadan vur.</p>
+            <div class="meta"><span>2D</span><span>Fare · klavye · dokunmatik</span><span class="play">Oyna →</span></div>
+          </div>
+        </a>
+      </li>
+      <li class="game" data-kind="2D">
+        <a href="oyunlar/yukari/">
+          <img src="oyunlar/yukari/kapak.svg" width="400" height="250" alt="Platformdan platforma yukarı zıplayan turuncu top" loading="lazy">
+          <div class="info">
+            <h3>Yukarı</h3>
+            <p>Top kendi zıplar, sen sağa sola taşırsın. Platformdan platforma tırman, aşağıda kalma.</p>
+            <div class="meta"><span>2D</span><span>Fare · klavye · dokunmatik</span><span class="play">Oyna →</span></div>
+          </div>
+        </a>
+      </li>
+      <li class="game" data-kind="2D">
+        <a href="oyunlar/zipla-gec/">
+          <img src="oyunlar/zipla-gec/kapak.svg" width="400" height="250" alt="Dikenlerin üzerinden zıplayıp altın toplayan turuncu kare" loading="lazy">
+          <div class="info">
+            <h3>Zıpla geç</h3>
+            <p>Koşan kareyi zıplat: dikenleri ve direkleri aş, çubukların altından geç, altınları topla.</p>
+            <div class="meta"><span>2D</span><span>Tek tuş</span><span class="play">Oyna →</span></div>
+          </div>
+        </a>
+      </li>
+    </ul>
+  </div>
+</main>
+
+<footer><div class="wrap">Oyunlar tarayıcında çalışır; rekorların ve fişlerin yalnızca kendi cihazında saklanır.</div></footer>
+<script src="ortak/jeton.js"></script>
+<script>
+document.getElementById('fis').textContent = Jeton.wallet.get().fis;
+(function () {
+  var buttons = document.querySelectorAll('.filters button'), games = document.querySelectorAll('.game');
+  buttons.forEach(function (b) {
+    b.addEventListener('click', function () {
+      var kind = b.getAttribute('data-kind');
+      buttons.forEach(function (o) { o.setAttribute('aria-pressed', String(o === b)); });
+      games.forEach(function (g) { g.hidden = !!kind && g.getAttribute('data-kind') !== kind; });
+    });
+  });
+})();
+</script>
+</body>
+</html>

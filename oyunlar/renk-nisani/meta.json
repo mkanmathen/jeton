@@ -2,5 +2,6 @@
   "slug": "renk-nisani",
   "title": "Renk nişanı",
   "description": "Topun rengini değiştir, inen blokları kendi renkleriyle vur. Yanlış renk bloğu hızlandırır.",
-  "tags": ["2D", "Fare · klavye · dokunmatik"]
+  "tags": ["2D", "Fare · klavye · dokunmatik"],
+  "fis": 25
 }

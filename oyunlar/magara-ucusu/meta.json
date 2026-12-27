@@ -2,5 +2,6 @@
   "slug": "magara-ucusu",
   "title": "Mağara uçuşu",
   "description": "Basılı tut yüksel, bırak alçal. Gittikçe daralan mağarada kayalara ve sütunlara değmeden uç.",
-  "tags": ["2D", "Tek tuş"]
+  "tags": ["2D", "Tek tuş"],
+  "fis": 80
 }

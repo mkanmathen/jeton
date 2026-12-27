@@ -2,5 +2,6 @@
   "slug": "yagmur",
   "title": "Yağmur",
   "description": "Pembe damlalardan kaç, altın yıldızları topla. Yağmur gittikçe sıklaşır.",
-  "tags": ["2D", "Fare · klavye · dokunmatik"]
+  "tags": ["2D", "Fare · klavye · dokunmatik"],
+  "fis": 20
 }

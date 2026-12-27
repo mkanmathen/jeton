@@ -2,5 +2,6 @@
   "slug": "yildiz-savunmasi",
   "title": "Yıldız savunması",
   "description": "Tareti çevir, her yönden gelen düşmanları çekirdeğe ulaşmadan vur.",
-  "tags": ["2D", "Fare · klavye · dokunmatik"]
+  "tags": ["2D", "Fare · klavye · dokunmatik"],
+  "fis": 50
 }

@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Jeton · tarayıcıda oynanan küçük oyunlar</title>
-<meta name="description" content="Jeton, tarayıcıda hemen oynanan {{TOPLAM}} küçük oyunun toplandığı yer. İndirme yok, kayıt yok, jeton gerekmez.">
-<meta property="og:title" content="Jeton">
+<title>Oyun listesi · Atari Salonu</title>
+<meta name="description" content="Atari Salonu'ndaki {{TOPLAM}} oyunun listesi. Tarayıcıda hemen oyna, skoruna göre fiş kazan. İndirme yok, kayıt yok.">
+<meta property="og:title" content="Atari Salonu · oyun listesi">
 <meta property="og:description" content="Tarayıcıda hemen oynanan {{TOPLAM}} küçük oyun. İndirme yok, kayıt yok.">
 <meta property="og:type" content="website">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
@@ -39,10 +39,15 @@
   .brand img { width: 52px; height: 52px; }
   h1 {
     margin: 0; font-family: var(--font-display); font-style: italic; font-weight: 700;
-    font-size: clamp(56px, 12vw, 96px); line-height: .9; text-transform: uppercase; letter-spacing: .01em;
+    font-size: clamp(44px, 10vw, 88px); line-height: .9; text-transform: uppercase; letter-spacing: .01em;
   }
   .tagline { margin: 18px 0 0; max-width: 34em; font-size: 20px; color: var(--ink-dim); text-wrap: balance; }
   .tagline b { color: var(--coin); font-weight: 600; }
+  .links { display: flex; flex-wrap: wrap; gap: 10px 22px; margin-top: 18px; font-size: 14px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
+  .links a { color: var(--neon); text-underline-offset: 3px; }
+  .links a:focus-visible { outline: 3px solid var(--neon); outline-offset: 3px; }
+  .links span { color: var(--ink-dim); }
+  .links b { color: var(--coin); font-variant-numeric: tabular-nums; }
 
   main { flex: 1; padding: 32px 0 56px; }
   .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin-bottom: 20px; }
@@ -79,8 +84,9 @@
 <body>
 <header>
   <div class="wrap">
-    <div class="brand"><img src="favicon.svg" alt=""><h1>Jeton</h1></div>
-    <p class="tagline">Tarayıcıda hemen oynanan {{TOPLAM}} küçük oyun. İndirme yok, kayıt yok, <b>jeton gerekmez</b>.</p>
+    <div class="brand"><img src="favicon.svg" alt=""><h1>Atari Salonu</h1></div>
+    <p class="tagline">Tarayıcıda hemen oynanan {{TOPLAM}} oyun. Skoruna göre fiş kazan, mağazada ödüle çevir. <b>Jeton gerekmez</b>.</p>
+    <nav class="links" aria-label="Site"><a href="./">Salonda yürü</a><a href="magaza/">Ödül mağazası</a><span><b id="fis">0</b> fişin var</span></nav>
   </div>
 </header>
 
@@ -100,8 +106,10 @@
   </div>
 </main>
 
-<footer><div class="wrap">Oyunlar tarayıcında çalışır; rekorların yalnızca kendi cihazında saklanır.</div></footer>
+<footer><div class="wrap">Oyunlar tarayıcında çalışır; rekorların ve fişlerin yalnızca kendi cihazında saklanır.</div></footer>
+<script src="ortak/jeton.js"></script>
 <script>
+document.getElementById('fis').textContent = Jeton.wallet.get().fis;
 (function () {
   var buttons = document.querySelectorAll('.filters button'), games = document.querySelectorAll('.game');
   buttons.forEach(function (b) {

@@ -2,5 +2,6 @@
   "slug": "yukari",
   "title": "Yukarı",
   "description": "Top kendi zıplar, sen sağa sola taşırsın. Platformdan platforma tırman, aşağıda kalma.",
-  "tags": ["2D", "Fare · klavye · dokunmatik"]
+  "tags": ["2D", "Fare · klavye · dokunmatik"],
+  "fis": 50
 }

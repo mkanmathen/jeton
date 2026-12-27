@@ -2,5 +2,6 @@
   "slug": "asteroit-kusagi",
   "title": "Asteroit kuşağı",
   "description": "Dönen asteroitlerin arasından uç, altın kristalleri topla. Tek çarpışma oyunu bitirir.",
-  "tags": ["3D", "Fare · klavye · dokunmatik"]
+  "tags": ["3D", "Fare · klavye · dokunmatik"],
+  "fis": 40
 }

@@ -3,7 +3,7 @@
 Every game is one folder: `oyunlar/<slug>/` with exactly three files.
 
 - `index.html` — the page; loads `../../ortak/jeton.css`, `../../ortak/jeton.js`, then one inline script that calls `Jeton.game({...})`
-- `meta.json` — `{ "slug", "title", "description", "tags": ["3D" or "2D", "<inputs>"] }`
+- `meta.json` — `{ "slug", "title", "description", "tags": ["3D" or "2D", "<inputs>"] , "fis": <points per ticket> }`
 - `kapak.svg` — the cover shown on the home page
 
 Read these before writing: `ortak/jeton.js` (the kit, short), `oyunlar/yagmur/` (2D example), `oyunlar/meteor-yagmuru/` (3D example). Copy the HTML head and structure of the matching example exactly; change only title, description and the game script.
@@ -69,6 +69,8 @@ Load three.js r128 before the kit, exactly as the example does. `Jeton.three(api
 ## meta.json
 
 `description`: one or two short Turkish sentences, at most 110 characters, saying what you do. `tags`: first `"3D"` or `"2D"`, second the inputs, e.g. `"Fare · klavye · dokunmatik"`, `"Tek tuş"`, `"Klavye · dokunmatik"`.
+
+`fis`: the score that earns one ticket. Pick it so a decent 60–90 second round pays about 15 tickets (decent score / 15). The kit hands out the tickets itself when the round ends.
 
 ## kapak.svg
 

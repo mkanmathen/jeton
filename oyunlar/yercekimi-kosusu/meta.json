@@ -2,5 +2,6 @@
   "slug": "yercekimi-kosusu",
   "title": "Yerçekimi koşusu",
   "description": "Tek tuşla yerçekimini çevir, zeminle tavan arasında koş. Dikenlerden ve boşluklardan kaç.",
-  "tags": ["2D", "Tek tuş"]
+  "tags": ["2D", "Tek tuş"],
+  "fis": 60
 }

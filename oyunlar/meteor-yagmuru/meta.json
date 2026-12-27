@@ -2,5 +2,6 @@
   "slug": "meteor-yagmuru",
   "title": "Meteor yağmuru",
   "description": "Gölgesi büyüyen yere meteor düşer. Zamanında kaç, kristalleri topla.",
-  "tags": ["3D", "Fare · klavye · dokunmatik"]
+  "tags": ["3D", "Fare · klavye · dokunmatik"],
+  "fis": 20
 }

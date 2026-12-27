@@ -2,5 +2,6 @@
   "slug": "renk-kapisi",
   "title": "Renk kapısı",
   "description": "Düşen topun rengini değiştir, kayan kapılardan yalnızca kendi renginden geç.",
-  "tags": ["2D", "Fare · klavye · dokunmatik"]
+  "tags": ["2D", "Fare · klavye · dokunmatik"],
+  "fis": 30
 }

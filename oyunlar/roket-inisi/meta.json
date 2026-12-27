@@ -2,5 +2,6 @@
   "slug": "roket-inisi",
   "title": "Roket inişi",
   "description": "Roketi döndür, motoru ateşle ve yakıtın bitmeden piste dik ve yavaşça indir.",
-  "tags": ["2D", "Klavye · dokunmatik"]
+  "tags": ["2D", "Klavye · dokunmatik"],
+  "fis": 30
 }

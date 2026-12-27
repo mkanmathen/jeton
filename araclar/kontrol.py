@@ -15,6 +15,7 @@ for slug in slugs:
         if m.get('slug') != slug: errs.append('meta.json: slug klasör adıyla aynı değil')
         if not m.get('title'): errs.append('meta.json: title yok')
         if not m.get('description') or len(m['description']) > 110: errs.append('meta.json: description yok ya da 110 karakterden uzun')
+        if not (isinstance(m.get('fis'), (int, float)) and m['fis'] > 0): errs.append('meta.json: fis (bir fiş için puan) pozitif sayı olmalı')
         t = m.get('tags')
         if not (isinstance(t, list) and len(t) == 2 and t[0] in ('2D', '3D')): errs.append('meta.json: tags ["2D"|"3D", "girdiler"] olmalı')
     except Exception as e:

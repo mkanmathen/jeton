@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ödül mağazası · Atari Salonu</title>
+<meta name="description" content="Atari Salonu'nda kazandığın fişlerle ödül al: koleksiyon oyuncakları, oyuncun için kıyafetler, şapkalar ve peşinden gelen yoldaşlar.">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600&family=Barlow+Condensed:ital,wght@1,700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    /* layout: masthead with the ticket balance, then prize shelves grouped by kind; same dark arcade world */
+    --void: #0b0a1f;
+    --panel: #15133a;
+    --line: #2d2a6b;
+    --coin: #ffb238;
+    --neon: #4fd8ff;
+    --gold: #ffe066;
+    --green: #5dfc9b;
+    --ink: #f3f0ff;
+    --ink-dim: #a9a4d6;
+    --font-display: "Barlow Condensed", "Arial Narrow", "Helvetica Neue", sans-serif;
+    --font-body: "Barlow", "Helvetica Neue", Arial, sans-serif;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body { background: var(--void); color: var(--ink); font: 400 17px/1.5 var(--font-body); }
+  .wrap { width: min(1080px, 100%); margin: 0 auto; padding: 0 20px; }
+  header { padding: 28px 0 26px; border-bottom: 1px solid var(--line); }
+  .crumbs { display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 14px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
+  .crumbs a { color: var(--neon); text-underline-offset: 3px; }
+  .head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px 32px; margin-top: 18px; }
+  h1 { margin: 0; font-family: var(--font-display); font-style: italic; font-weight: 700; font-size: clamp(48px, 10vw, 80px); line-height: .9; text-transform: uppercase; }
+  .balance { display: flex; flex-direction: column; gap: 2px; }
+  .balance .label { font-size: 12px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--ink-dim); }
+  .balance .num { font-family: var(--font-display); font-style: italic; font-weight: 700; font-size: 56px; line-height: 1; color: var(--gold); font-variant-numeric: tabular-nums; }
+  .balance .sub { font-size: 14px; color: var(--ink-dim); }
+  .lead { margin: 16px 0 0; max-width: 40em; color: var(--ink-dim); }
+  main { padding: 8px 0 56px; }
+  h2 { margin: 32px 0 6px; font-family: var(--font-display); font-style: italic; font-weight: 700; font-size: 34px; line-height: 1; text-transform: uppercase; }
+  .note { margin: 0 0 16px; font-size: 15px; color: var(--ink-dim); }
+  .shelf { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(210px, 100%), 1fr)); gap: 16px; list-style: none; margin: 0; padding: 0; }
+  .prize { display: flex; flex-direction: column; gap: 10px; padding: 16px; background: var(--panel); border: 1px solid var(--line); }
+  .prize.owned { border-color: var(--green); }
+  .prize.worn { border-color: var(--coin); }
+  .prize svg { width: 100%; height: 110px; display: block; }
+  .prize h3 { margin: 0; font-size: 18px; font-weight: 600; line-height: 1.2; }
+  .price { font-family: var(--font-display); font-style: italic; font-weight: 700; font-size: 26px; line-height: 1; color: var(--gold); font-variant-numeric: tabular-nums; }
+  .price small { font: 600 12px var(--font-body); letter-spacing: .1em; text-transform: uppercase; color: var(--ink-dim); margin-left: 4px; }
+  .state { font-size: 13px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--green); }
+  .prize button {
+    margin-top: auto; font: 600 14px var(--font-body); letter-spacing: .06em; text-transform: uppercase;
+    color: var(--void); background: var(--coin); border: 1px solid var(--coin); padding: 10px 12px; cursor: pointer;
+  }
+  .prize button.ghost { color: var(--ink); background: none; border-color: var(--ink-dim); }
+  .prize button:disabled { color: var(--ink-dim); background: none; border-color: var(--line); cursor: not-allowed; }
+  a:focus-visible, button:focus-visible { outline: 3px solid var(--neon); outline-offset: 3px; }
+  .toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); padding: 12px 18px; background: var(--panel); border-left: 4px solid var(--green); font-weight: 600; max-width: calc(100% - 32px); }
+  .toast[hidden] { display: none; }
+  footer { border-top: 1px solid var(--line); padding: 20px 0 28px; font-size: 14px; color: var(--ink-dim); }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <nav class="crumbs" aria-label="Site"><a href="../">← Salona dön</a><a href="../liste.html">Oyun listesi</a></nav>
+    <div class="head">
+      <h1>Ödül mağazası</h1>
+      <div class="balance"><span class="label">Fişlerin</span><span class="num" id="fis">0</span><span class="sub" id="toplam"></span></div>
+    </div>
+    <p class="lead">Oyunlarda skoruna göre fiş kazanırsın; rekor kırarsan 5 fiş fazladan gelir. Fişlerini burada ödüle çevir. Kıyafet, şapka ve yoldaşlar salonda oyuncunun üstünde görünür.</p>
+  </div>
+</header>
+
+<main>
+  <div class="wrap" id="shelves"></div>
+</main>
+
+<footer><div class="wrap">Fişlerin ve ödüllerin yalnızca bu tarayıcıda saklanır; ödüller sanaldır.</div></footer>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script src="../ortak/jeton.js"></script>
+<script src="../ortak/oduller.js"></script>
+<script>
+(function () {
+  'use strict';
+  var PRIZES = window.JETON_ODULLER || [], W = Jeton.wallet;
+  var GROUPS = [
+    { tur: 'koleksiyon', ad: 'Koleksiyon', not: 'Klasik salon ödülleri. Alınca koleksiyonuna girer.' },
+    { tur: 'renk', ad: 'Kıyafetler', slot: 'renk', not: 'Oyuncunun kıyafet rengi. Aynı anda biri giyilir.' },
+    { tur: 'sapka', ad: 'Şapkalar', slot: 'sapka', not: 'Oyuncunun başına takılır.' },
+    { tur: 'yoldas', ad: 'Yoldaşlar', slot: 'yoldas', not: 'Salonda peşinden gelir.' }
+  ];
+  var toast = document.getElementById('toast'), toastT = 0;
+  function say(text) { toast.textContent = text; toast.hidden = false; clearTimeout(toastT); toastT = setTimeout(function () { toast.hidden = true; }, 2600); }
+
+  // one small drawing per prize
+  function icon(p) {
+    var c = p.renk, d = '#0b0a1f', b;
+    switch (p.id) {
+      case 'sakiz': b = '<circle cx="60" cy="52" r="30" fill="' + c + '"/><circle cx="50" cy="42" r="8" fill="#fff" opacity=".5"/><path d="M60 82q6 10-4 20" stroke="' + c + '" stroke-width="3" fill="none"/>'; break;
+      case 'zipzip': b = '<ellipse cx="60" cy="98" rx="26" ry="5" fill="#2d2a6b"/><circle cx="60" cy="52" r="30" fill="' + c + '"/><path d="M32 44q28 18 56 0M34 64q26-14 52 0" stroke="' + d + '" stroke-width="4" fill="none" opacity=".45"/>'; break;
+      case 'yoyo': b = '<path d="M60 8v30" stroke="#f3f0ff" stroke-width="2"/><circle cx="60" cy="66" r="30" fill="' + c + '"/><circle cx="60" cy="66" r="17" fill="' + d + '" opacity=".4"/><circle cx="60" cy="66" r="6" fill="#f3f0ff"/>'; break;
+      case 'anahtarlik': b = '<circle cx="42" cy="36" r="18" fill="none" stroke="#f3f0ff" stroke-width="5"/><path d="M54 48l12 12" stroke="#f3f0ff" stroke-width="4"/><path d="M78 58l14 24-14 24-14-24z" fill="' + c + '"/>'; break;
+      case 'yapiskan-el': b = '<path d="M60 108V70" stroke="' + c + '" stroke-width="6" stroke-linecap="round"/><path d="M40 70V36a5 5 0 0 1 10 0v-12a5 5 0 0 1 10 0v-4a5 5 0 0 1 10 0v8a5 5 0 0 1 10 0v42z" fill="' + c + '"/>'; break;
+      case 'pelus': case 'dev-pelus': b = '<circle cx="38" cy="28" r="12" fill="' + c + '"/><circle cx="82" cy="28" r="12" fill="' + c + '"/><circle cx="60" cy="46" r="26" fill="' + c + '"/><ellipse cx="60" cy="88" rx="26" ry="22" fill="' + c + '"/><circle cx="51" cy="42" r="3.5" fill="' + d + '"/><circle cx="69" cy="42" r="3.5" fill="' + d + '"/><ellipse cx="60" cy="54" rx="9" ry="6" fill="#f3f0ff"/><circle cx="60" cy="52" r="2.5" fill="' + d + '"/>' + (p.id === 'dev-pelus' ? '<path d="M44 68h32l-6 8H50z" fill="#ff3d7f"/>' : ''); break;
+      case 'mini-makine': b = '<path d="M34 10h52v100H34z" fill="#2d2a6b"/><path d="M40 16h40v10H40z" fill="#ffb238"/><path d="M40 32h40v30H40z" fill="' + c + '"/><path d="M34 68h52v12H34z" fill="#15133a"/><circle cx="50" cy="72" r="4" fill="#ff3d7f"/><circle cx="68" cy="74" r="3" fill="#5dfc9b"/><path d="M40 86h40v18H40z" fill="#ff3d7f" opacity=".7"/>'; break;
+      case 'sapka-kasket': b = '<path d="M24 76a36 36 0 0 1 72 0z" fill="' + c + '"/><path d="M60 76h44q4 0 2 5l-2 5H60z" fill="' + c + '" opacity=".75"/><circle cx="60" cy="40" r="4" fill="#f3f0ff"/>'; break;
+      case 'sapka-parti': b = '<path d="M60 12l30 86H30z" fill="' + c + '"/><path d="M48 46l28 14M42 64l40 18" stroke="#ffe066" stroke-width="5"/><circle cx="60" cy="12" r="8" fill="#ffe066"/>'; break;
+      case 'sapka-tac': b = '<path d="M20 90V40l20 22 20-34 20 34 20-22v50z" fill="' + c + '"/><circle cx="60" cy="76" r="6" fill="#ff3d7f"/><circle cx="36" cy="76" r="4" fill="#4fd8ff"/><circle cx="84" cy="76" r="4" fill="#4fd8ff"/>'; break;
+      case 'yoldas-kure': b = '<circle cx="60" cy="56" r="40" fill="' + c + '" opacity=".18"/><circle cx="60" cy="56" r="26" fill="' + c + '"/><circle cx="52" cy="48" r="8" fill="#fff" opacity=".6"/>'; break;
+      case 'yoldas-robot': b = '<path d="M60 10v14" stroke="' + c + '" stroke-width="4"/><circle cx="60" cy="10" r="5" fill="#ff3d7f"/><rect x="28" y="24" width="64" height="56" rx="8" fill="' + c + '"/><circle cx="46" cy="48" r="8" fill="' + d + '"/><circle cx="74" cy="48" r="8" fill="' + d + '"/><path d="M44 66h32" stroke="' + d + '" stroke-width="4"/><path d="M40 80v22M80 80v22" stroke="' + c + '" stroke-width="8"/>'; break;
+      default:      // outfits: the player in that colour
+        b = '<circle cx="60" cy="26" r="15" fill="#ffd7b0"/><path d="M36 48h48l-6 40H42z" fill="' + c + '"/><path d="M30 50h10v30H30zM80 50h10v30H80z" fill="' + c + '"/><path d="M44 88h12v24H44zM64 88h12v24H64z" fill="#3a3690"/>';
+    }
+    return '<svg viewBox="0 0 120 120" role="img" aria-label="' + p.ad + '">' + b + '</svg>';
+  }
+
+  function render() {
+    var w = W.get(), root = document.getElementById('shelves'), html = '';
+    document.getElementById('fis').textContent = w.fis;
+    document.getElementById('toplam').textContent = 'Bugüne kadar ' + w.toplam + ' fiş kazandın · ' + w.oduller.length + ' / ' + PRIZES.length + ' ödül';
+    GROUPS.forEach(function (g) {
+      html += '<h2>' + g.ad + '</h2><p class="note">' + g.not + '</p><ul class="shelf">';
+      PRIZES.filter(function (p) { return p.tur === g.tur; }).forEach(function (p) {
+        var has = w.oduller.indexOf(p.id) >= 0, worn = g.slot && w.takili[g.slot] === p.id, btn;
+        if (!has) btn = w.fis >= p.fiyat ? '<button type="button" data-buy="' + p.id + '">Al</button>' : '<button type="button" disabled>' + (p.fiyat - w.fis) + ' fiş eksik</button>';
+        else if (!g.slot) btn = '';
+        else btn = worn ? '<button type="button" class="ghost" data-off="' + g.slot + '">Çıkar</button>' : '<button type="button" data-on="' + p.id + '" data-slot="' + g.slot + '">Tak</button>';
+        html += '<li class="prize' + (has ? ' owned' : '') + (worn ? ' worn' : '') + '">' + icon(p) + '<h3>' + p.ad + '</h3>' +
+          (has ? '<span class="state">' + (worn ? 'Üstünde' : 'Senin') + '</span>' : '<span class="price">' + p.fiyat + '<small>fiş</small></span>') + btn + '</li>';
+      });
+      html += '</ul>';
+    });
+    root.innerHTML = html;
+  }
+  function find(id) { for (var i = 0; i < PRIZES.length; i++) if (PRIZES[i].id === id) return PRIZES[i]; return null; }
+
+  document.getElementById('shelves').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    var p;
+    if (b.dataset.buy) {
+      p = find(b.dataset.buy);
+      if (p && W.buy(p.id, p.fiyat)) {
+        var g = GROUPS.filter(function (x) { return x.tur === p.tur; })[0];
+        if (g.slot && !W.get().takili[g.slot]) W.equip(g.slot, p.id);       // wear the first one straight away
+        say(p.ad + ' artık senin.');
+      } else say('Alınamadı: fişin yetmiyor ya da tarayıcı kaydetmeye izin vermiyor.');
+    } else if (b.dataset.on) { W.equip(b.dataset.slot, b.dataset.on); p = find(b.dataset.on); say(p.ad + ' takıldı. Salonda üstünde görünecek.'); }
+    else if (b.dataset.off) { W.equip(b.dataset.off, null); say('Çıkarıldı.'); }
+    render();
+  });
+  render();
+})();
+</script>
+</body>
+</html>

@@ -2,5 +2,6 @@
   "slug": "yorunge",
   "title": "Yörünge",
   "description": "Gezegenin çevresinde dön, yörünge değiştirerek enkazdan kaç ve yıldızları topla.",
-  "tags": ["3D", "Tek tuş"]
+  "tags": ["3D", "Tek tuş"],
+  "fis": 7
 }
